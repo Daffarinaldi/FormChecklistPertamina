@@ -1,0 +1,142 @@
+import React, { useState, useEffect } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import LoginPage from './pages/auth/LoginPage';
+import Navbar from './components/Navbar';
+import Sidebar from './components/Sidebar';
+import SwitchRoleModal from './components/SwitchRoleModal';
+
+// Admin pages
+import AdminDashboard from './pages/admin/AdminDashboard';
+import FormManagementPage from './pages/admin/FormManagementPage';
+import UserManagementPage from './pages/admin/UserManagementPage';
+import AdminHistoryPage from './pages/admin/AdminHistoryPage';
+
+// Technician pages
+import TechnicianDashboard from './pages/teknisi/TechnicianDashboard';
+import AvailableFormsPage from './pages/teknisi/AvailableFormsPage';
+import MySubmissionsPage from './pages/teknisi/MySubmissionsPage';
+import FillFormPage from './pages/teknisi/FillFormPage';
+
+// Worker pages
+import WorkerDashboard from './pages/pekerja/WorkerDashboard';
+import PendingApprovalPage from './pages/pekerja/PendingApprovalPage';
+import WorkerHistoryPage from './pages/pekerja/WorkerHistoryPage';
+import ReviewSubmissionPage from './pages/pekerja/ReviewSubmissionPage';
+
+function MainApp() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState('');
+  const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
+
+  // Dynamic parameters for views
+  const [fillFormId, setFillFormId] = useState(null);
+  const [fillSubmissionId, setFillSubmissionId] = useState(null);
+  const [reviewSubmissionId, setReviewSubmissionId] = useState(null);
+
+  // Reset tab when user role changes
+  useEffect(() => {
+    if (!user) return;
+    const role = user.Role || user.role;
+    if (role === 'Admin') setActiveTab('admin-dashboard');
+    else if (role === 'Teknisi') setActiveTab('tech-dashboard');
+    else if (role === 'Pekerja') setActiveTab('worker-dashboard');
+  }, [user]);
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
+  const role = user.Role || user.role;
+
+  // Handlers for technician
+  const handleFillNewForm = (formId) => {
+    setFillFormId(formId);
+    setFillSubmissionId(null);
+    setActiveTab('tech-fill-form');
+  };
+
+  const handleEditSubmission = (submissionId) => {
+    setFillFormId(null);
+    setFillSubmissionId(submissionId);
+    setActiveTab('tech-fill-form');
+  };
+
+  // Handler for worker
+  const handleReviewSubmission = (subId) => {
+    setReviewSubmissionId(subId);
+    setActiveTab('worker-review');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 font-sans">
+      <Navbar onSwitchUser={() => setIsSwitchModalOpen(true)} />
+
+      <div className="flex flex-1 items-start">
+        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+
+        <main className="flex-1 min-w-0 p-6 max-w-7xl mx-auto w-full">
+          {/* ADMIN VIEWS */}
+          {role === 'Admin' && (
+            <>
+              {activeTab === 'admin-dashboard' && <AdminDashboard onNavigate={setActiveTab} />}
+              {activeTab === 'admin-forms' && <FormManagementPage />}
+              {activeTab === 'admin-users' && <UserManagementPage />}
+              {activeTab === 'admin-history' && <AdminHistoryPage />}
+            </>
+          )}
+
+          {/* TEKNISI VIEWS */}
+          {role === 'Teknisi' && (
+            <>
+              {activeTab === 'tech-dashboard' && (
+                <TechnicianDashboard onNavigate={setActiveTab} onFillForm={handleFillNewForm} />
+              )}
+              {activeTab === 'tech-available' && <AvailableFormsPage onFillForm={handleFillNewForm} />}
+              {activeTab === 'tech-submissions' && (
+                <MySubmissionsPage onEditSubmission={handleEditSubmission} />
+              )}
+              {activeTab === 'tech-fill-form' && (
+                <FillFormPage
+                  formId={fillFormId}
+                  submissionId={fillSubmissionId}
+                  onBack={() => setActiveTab('tech-submissions')}
+                  onSuccess={() => setActiveTab('tech-submissions')}
+                />
+              )}
+            </>
+          )}
+
+          {/* PEKERJA VIEWS */}
+          {role === 'Pekerja' && (
+            <>
+              {activeTab === 'worker-dashboard' && (
+                <WorkerDashboard onNavigate={setActiveTab} onReviewSubmission={handleReviewSubmission} />
+              )}
+              {activeTab === 'worker-pending' && (
+                <PendingApprovalPage onReviewSubmission={handleReviewSubmission} />
+              )}
+              {activeTab === 'worker-history' && <WorkerHistoryPage />}
+              {activeTab === 'worker-review' && (
+                <ReviewSubmissionPage
+                  submissionId={reviewSubmissionId}
+                  onBack={() => setActiveTab('worker-pending')}
+                  onSuccess={() => setActiveTab('worker-pending')}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      <SwitchRoleModal isOpen={isSwitchModalOpen} onClose={() => setIsSwitchModalOpen(false)} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <MainApp />
+    </AuthProvider>
+  );
+}

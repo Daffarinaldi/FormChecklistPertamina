@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/jpeg" href="/Images/LogoPertamina.jpg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistem Form Checklist - PT Kilang Pertamina Internasional RU VI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+            colors: {
+              pertamina: {
+                red: '#ED1B2D',
+                'red-hover': '#D01424',
+                'red-light': '#FEE2E2',
+                yellow: '#FFC72C',
+                'yellow-dark': '#E09F00',
+                'yellow-light': '#FEF3C7',
+                blue: '#002C6C',
+                'blue-dark': '#001D47',
+                'blue-light': '#E0EDFD',
+                green: '#00A859',
+                'green-dark': '#008C4A',
+                'green-light': '#DCFCE7',
+              }
+            }
+          }
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-slate-100 text-slate-800 antialiased font-sans selection:bg-pertamina-red selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

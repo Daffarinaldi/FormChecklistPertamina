@@ -1,0 +1,74 @@
+using Backend.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Backend.Data;
+
+public class ApplicationDbContext : DbContext
+{
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<ChecklistForm> ChecklistForms => Set<ChecklistForm>();
+
+    public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();
+
+    public DbSet<ChecklistSubmission> ChecklistSubmissions => Set<ChecklistSubmission>();
+
+    public DbSet<ChecklistResponse> ChecklistResponses => Set<ChecklistResponse>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Explicit relationship configuration for ChecklistForm -> User (CreatedBy)
+        modelBuilder.Entity<ChecklistForm>()
+            .HasOne(f => f.Creator)
+            .WithMany()
+            .HasForeignKey(f => f.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ChecklistItem -> ChecklistForm
+        modelBuilder.Entity<ChecklistItem>()
+            .HasOne(i => i.Form)
+            .WithMany(f => f.Items)
+            .HasForeignKey(i => i.FormId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // ChecklistSubmission relationships
+        modelBuilder.Entity<ChecklistSubmission>()
+            .HasOne(s => s.Form)
+            .WithMany()
+            .HasForeignKey(s => s.FormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChecklistSubmission>()
+            .HasOne(s => s.Teknisi)
+            .WithMany()
+            .HasForeignKey(s => s.TeknisiId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChecklistSubmission>()
+            .HasOne(s => s.Pekerja)
+            .WithMany()
+            .HasForeignKey(s => s.PekerjaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ChecklistResponse relationships
+        modelBuilder.Entity<ChecklistResponse>()
+            .HasOne(r => r.Submission)
+            .WithMany(s => s.Responses)
+            .HasForeignKey(r => r.SubmissionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChecklistResponse>()
+            .HasOne(r => r.ChecklistItem)
+            .WithMany()
+            .HasForeignKey(r => r.ChecklistItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
