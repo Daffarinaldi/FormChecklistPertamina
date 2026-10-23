@@ -1,4 +1,5 @@
 using Backend.Data;
+using Backend.DTOs;
 using Backend.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -105,11 +106,33 @@ public class UsersController : ControllerBase
 
         user.NamaLengkap = updatedUser.NamaLengkap;
         user.Role = updatedUser.Role;
+        user.BagianTeknisi = updatedUser.BagianTeknisi;
+        user.AllowedFormIds = updatedUser.AllowedFormIds;
         user.IsActive = updatedUser.IsActive;
 
         if (!string.IsNullOrWhiteSpace(updatedUser.Password))
         {
             user.Password = updatedUser.Password;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(user);
+    }
+
+    // PUT: api/users/1/technician-role (Pekerja or Admin assign/update technician sub-role & allowed forms)
+    [HttpPut("{id:int}/technician-role")]
+    public async Task<IActionResult> UpdateTechnicianRole(int id, [FromBody] AssignTechnicianRoleDto dto)
+    {
+        var user = await _context.Users.FindAsync(id);
+        if (user == null)
+        {
+            return NotFound(new { message = "User tidak ditemukan" });
+        }
+
+        user.BagianTeknisi = dto.BagianTeknisi;
+        if (dto.AllowedFormIds != null)
+        {
+            user.AllowedFormIds = dto.AllowedFormIds;
         }
 
         await _context.SaveChangesAsync();

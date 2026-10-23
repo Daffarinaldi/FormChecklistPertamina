@@ -118,6 +118,55 @@ namespace backend.Migrations
                     b.ToTable("ChecklistResponses");
                 });
 
+            modelBuilder.Entity("Backend.Models.ChecklistSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BagianTeknisi")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Bulan")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Catatan")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Deadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FormId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Tahun")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetTeknisiId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("FormId");
+
+                    b.HasIndex("TargetTeknisiId");
+
+                    b.ToTable("ChecklistSchedules");
+                });
+
             modelBuilder.Entity("Backend.Models.ChecklistSubmission", b =>
                 {
                     b.Property<int>("Id")
@@ -175,6 +224,12 @@ namespace backend.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AllowedFormIds")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("BagianTeknisi")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -242,6 +297,31 @@ namespace backend.Migrations
                     b.Navigation("ChecklistItem");
 
                     b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("Backend.Models.ChecklistSchedule", b =>
+                {
+                    b.HasOne("Backend.Models.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Backend.Models.ChecklistForm", "Form")
+                        .WithMany()
+                        .HasForeignKey("FormId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.User", "TargetTeknisi")
+                        .WithMany()
+                        .HasForeignKey("TargetTeknisiId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Form");
+
+                    b.Navigation("TargetTeknisi");
                 });
 
             modelBuilder.Entity("Backend.Models.ChecklistSubmission", b =>

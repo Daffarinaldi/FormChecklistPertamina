@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
-import { Users, FileText, Clock, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Users, FileText, Clock, CheckCircle, AlertTriangle, ArrowRight, Plus } from 'lucide-react';
 
 export default function AdminDashboard({ onNavigate }) {
   const [stats, setStats] = useState({
@@ -53,22 +53,17 @@ export default function AdminDashboard({ onNavigate }) {
           </div>
           <h2 className="text-2xl font-black tracking-tight text-white">Dashboard Administrator</h2>
           <p className="text-xs text-blue-100 mt-1">
-            Monitoring  form checklist kegiatan, pengguna teknisi, dan persetujuan pekerja kilang.
+            Monitoring form checklist kegiatan, pengguna teknisi, dan persetujuan pekerja kilang.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             onClick={() => onNavigate('admin-forms')}
-            className="px-4 py-2 bg-pertamina-red hover:bg-pertamina-red-hover text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-pertamina-red/20"
+            className="px-5 py-2.5 bg-pertamina-red hover:bg-pertamina-red-hover text-white text-xs font-black rounded-xl transition-all shadow-md shadow-pertamina-red/20 flex items-center gap-2 shrink-0"
           >
-          Buat Form Baru
-          </button>
-          <button
-            onClick={() => onNavigate('admin-users')}
-            className="px-4 py-2 bg-white hover:bg-blue-50 text-pertamina-blue hover:text-pertamina-blue-dark text-xs font-bold rounded-xl border border-white transition-colors"
-          >
-            Kelola User
+            <Plus className="w-4 h-4" />
+            <span>Buat Form Baru</span>
           </button>
         </div>
       </div>

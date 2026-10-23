@@ -3,14 +3,35 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
-import { Clock, CheckCircle, AlertTriangle, ArrowRight, Eye, Wrench } from 'lucide-react';
+import {
+  Clock,
+  CheckCircle,
+  AlertTriangle,
+  ArrowRight,
+  Eye,
+  Wrench,
+  CalendarDays,
+  BellRing,
+  Printer
+} from 'lucide-react';
+import { printChecklistDocument } from '../../utils/printChecklist';
 
 export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
   const { user } = useAuth();
   const [pendingList, setPendingList] = useState([]);
   const [approvedCount, setApprovedCount] = useState(0);
   const [revisionCount, setRevisionCount] = useState(0);
+  const [monthSchedules, setMonthSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+
+  const monthNames = [
+    '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
 
   useEffect(() => {
     loadData();
@@ -20,17 +41,30 @@ export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
     setLoading(true);
     try {
       const pending = await api.getWorkerPendingSubmissions();
-      setPendingList(pending);
+      setPendingList(pending || []);
 
       const summary = await api.getDashboardSummary();
       setApprovedCount(summary.approvedCount);
       setRevisionCount(summary.revisionCount);
+
+      const scheds = await api.getSchedules({
+        bulan: currentMonth,
+        tahun: currentYear
+      });
+      setMonthSchedules(scheds || []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
+
+  const uncompletedSchedules = monthSchedules.filter(
+    (s) => s.statusPenyelesaian === 'BelumDikerjakan' || s.statusPenyelesaian === 'Draft'
+  );
+  const dueSoonSchedules = monthSchedules.filter(
+    (s) => (s.isDueSoon || s.isOverdue) && s.statusPenyelesaian !== 'Selesai'
+  );
 
   return (
     <div className="space-y-6">
@@ -49,34 +83,36 @@ export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
             Selamat Datang, {user?.namaLengkap || 'Pekerja'}
           </h2>
           <p className="text-xs text-blue-100 mt-1">
-            Tinjau hasil lembar pemeriksaan teknisi lapangan, berikan catatan revisi bila diperlukan, dan sahkan checklist kegiatan.
+            Tinjau hasil lembar pemeriksaan teknisi lapangan, pantau kepatuhan jadwal bulanan, dan sahkan checklist kegiatan.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             onClick={() => onNavigate('worker-pending')}
-            className="px-4 py-2 bg-pertamina-red hover:bg-pertamina-red-hover text-white text-xs font-black rounded-xl transition-all shadow-md shadow-pertamina-red/20"
+            className="px-5 py-2.5 bg-pertamina-red hover:bg-pertamina-red-hover text-white text-xs font-black rounded-xl transition-all shadow-md shadow-pertamina-red/20 flex items-center gap-2 shrink-0"
           >
-            Antrean Menunggu ({pendingList.length})
-          </button>
-          <button
-            onClick={() => onNavigate('worker-history')}
-            className="px-4 py-2 bg-white hover:bg-blue-50 text-pertamina-blue hover:text-pertamina-blue-dark text-xs font-bold rounded-xl border border-white transition-colors"
-          >
-            Riwayat Approval
+            <Clock className="w-4 h-4" />
+            <span>Antrean Menunggu ({pendingList.length})</span>
           </button>
         </div>
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Menunggu Evaluasi"
           value={pendingList.length}
           icon={Clock}
           color="blue"
           description="Perlu tindakan Anda segera"
+        />
+        <StatCard
+          title="Jadwal Bulan Ini"
+          value={monthSchedules.length}
+          icon={CalendarDays}
+          color="blue"
+          description={`${monthNames[currentMonth]} ${currentYear}`}
         />
         <StatCard
           title="Telah Disahkan"
@@ -93,6 +129,34 @@ export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
           description="Dikembalikan ke Teknisi"
         />
       </div>
+
+      {/* Reminder Monitoring Card for Worker */}
+      {monthSchedules.length > 0 && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-pertamina-blue text-white shadow-sm">
+              <BellRing className="w-5 h-5 text-pertamina-yellow" />
+            </div>
+            <div>
+              <h4 className="font-black text-slate-900 text-xs sm:text-sm">
+                Monitoring Kepatuhan Checklist: {monthNames[currentMonth]} {currentYear}
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {uncompletedSchedules.length === 0
+                  ? 'Semua jadwal checklist bulan ini telah disubmit oleh tim teknisi.'
+                  : `Tersisa ${uncompletedSchedules.length} form belum dikerjakan teknisi (${dueSoonSchedules.length} mendekati atau melewati deadline).`}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate('worker-schedules')}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-pertamina-blue text-white font-bold text-xs transition-colors shadow-sm shrink-0 flex items-center gap-1.5"
+          >
+            <span>Buka Monitoring Jadwal</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Pending Approval List Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
@@ -152,13 +216,23 @@ export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
                       <StatusBadge status={item.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => onReviewSubmission(item.id)}
-                        className="bg-slate-900 hover:bg-pertamina-red text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition-all"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-pertamina-yellow" />
-                        <span>Evaluasi & Tinjau</span>
-                      </button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => printChecklistDocument(item.id)}
+                          className="bg-pertamina-red hover:bg-pertamina-red-hover text-white p-2 rounded-xl text-xs inline-flex items-center justify-center transition-all shadow-sm"
+                          title="Cetak Berita Acara / Unduh PDF"
+                          aria-label="Cetak Berita Acara / Unduh PDF"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => onReviewSubmission(item.id)}
+                          className="bg-slate-900 hover:bg-pertamina-red text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition-all"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-pertamina-yellow" />
+                          <span>Evaluasi & Tinjau</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

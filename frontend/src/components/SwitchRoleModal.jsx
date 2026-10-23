@@ -20,6 +20,8 @@ export default function SwitchRoleModal({ isOpen, onClose }) {
       username: u.username,
       namaLengkap: u.namaLengkap,
       role: u.role,
+      bagianTeknisi: u.bagianTeknisi,
+      allowedFormIds: u.allowedFormIds,
       isActive: u.isActive,
     };
     setUser(formatted);
@@ -78,8 +80,13 @@ export default function SwitchRoleModal({ isOpen, onClose }) {
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 text-sm group-hover:text-pertamina-blue transition-colors">{u.namaLengkap}</h4>
-                    <div className="flex items-center gap-2 mt-0.5">
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${style.tag}`}>{u.role}</span>
+                      {u.bagianTeknisi && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-pertamina-blue border border-blue-200">
+                          {u.bagianTeknisi}
+                        </span>
+                      )}
                       <span className="text-xs text-slate-400">@{u.username}</span>
                     </div>
                   </div>

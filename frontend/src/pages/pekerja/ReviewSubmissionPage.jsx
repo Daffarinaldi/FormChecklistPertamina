@@ -11,13 +11,13 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Building2,
-  Clock,
-  ShieldCheck,
   CheckCircle,
   XCircle,
   FileText,
-  UserCheck
+  UserCheck,
+  Printer
 } from 'lucide-react';
+import { printChecklistDocument } from '../../utils/printChecklist';
 
 export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }) {
   const { user } = useAuth();
@@ -115,7 +115,7 @@ export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Top Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <button
           onClick={onBack}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 font-bold text-xs transition-all shadow-sm"
@@ -124,7 +124,15 @@ export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }
           <span>Kembali ke Daftar</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => printChecklistDocument(submission)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pertamina-red hover:bg-pertamina-red-hover text-white font-bold text-xs transition-all shadow-sm"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Cetak / PDF Dokumen</span>
+          </button>
+          <div className="h-5 w-px bg-slate-200"></div>
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status:</span>
           <StatusBadge status={submission.status} />
         </div>

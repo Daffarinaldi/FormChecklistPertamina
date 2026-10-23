@@ -21,6 +21,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ChecklistResponse> ChecklistResponses => Set<ChecklistResponse>();
 
+    public DbSet<ChecklistSchedule> ChecklistSchedules => Set<ChecklistSchedule>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -69,6 +71,25 @@ public class ApplicationDbContext : DbContext
             .HasOne(r => r.ChecklistItem)
             .WithMany()
             .HasForeignKey(r => r.ChecklistItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ChecklistSchedule relationships
+        modelBuilder.Entity<ChecklistSchedule>()
+            .HasOne(cs => cs.Form)
+            .WithMany()
+            .HasForeignKey(cs => cs.FormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChecklistSchedule>()
+            .HasOne(cs => cs.TargetTeknisi)
+            .WithMany()
+            .HasForeignKey(cs => cs.TargetTeknisiId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChecklistSchedule>()
+            .HasOne(cs => cs.Creator)
+            .WithMany()
+            .HasForeignKey(cs => cs.CreatedBy)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

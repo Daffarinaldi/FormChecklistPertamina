@@ -22,6 +22,10 @@ import WorkerDashboard from './pages/pekerja/WorkerDashboard';
 import PendingApprovalPage from './pages/pekerja/PendingApprovalPage';
 import WorkerHistoryPage from './pages/pekerja/WorkerHistoryPage';
 import ReviewSubmissionPage from './pages/pekerja/ReviewSubmissionPage';
+import ManageTechnicianRolesPage from './pages/pekerja/ManageTechnicianRolesPage';
+
+// Shared Monthly Schedule & Reminder page
+import MonthlySchedulePage from './pages/schedule/MonthlySchedulePage';
 
 function MainApp() {
   const { user } = useAuth();
@@ -80,6 +84,7 @@ function MainApp() {
             <>
               {activeTab === 'admin-dashboard' && <AdminDashboard onNavigate={setActiveTab} />}
               {activeTab === 'admin-forms' && <FormManagementPage />}
+              {activeTab === 'admin-schedules' && <MonthlySchedulePage />}
               {activeTab === 'admin-users' && <UserManagementPage />}
               {activeTab === 'admin-history' && <AdminHistoryPage />}
             </>
@@ -90,6 +95,12 @@ function MainApp() {
             <>
               {activeTab === 'tech-dashboard' && (
                 <TechnicianDashboard onNavigate={setActiveTab} onFillForm={handleFillNewForm} />
+              )}
+              {activeTab === 'tech-schedules' && (
+                <MonthlySchedulePage
+                  onFillForm={handleFillNewForm}
+                  onEditSubmission={handleEditSubmission}
+                />
               )}
               {activeTab === 'tech-available' && <AvailableFormsPage onFillForm={handleFillNewForm} />}
               {activeTab === 'tech-submissions' && (
@@ -115,6 +126,10 @@ function MainApp() {
               {activeTab === 'worker-pending' && (
                 <PendingApprovalPage onReviewSubmission={handleReviewSubmission} />
               )}
+              {activeTab === 'worker-schedules' && (
+                <MonthlySchedulePage onReviewSubmission={handleReviewSubmission} />
+              )}
+              {activeTab === 'worker-technicians' && <ManageTechnicianRolesPage />}
               {activeTab === 'worker-history' && <WorkerHistoryPage />}
               {activeTab === 'worker-review' && (
                 <ReviewSubmissionPage

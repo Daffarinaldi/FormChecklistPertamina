@@ -311,3 +311,4 @@ D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\osx-x64\native\msalru
 D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-arm64\native\msalruntime_arm64.dll
 D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-x64\native\msalruntime.dll
 D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-x86\native\msalruntime_x86.dll
+D:\FormchecklistPertamina\backend\obj\Debug\net10.0\backend.sourcelink.json

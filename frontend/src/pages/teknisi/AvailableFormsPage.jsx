@@ -1,21 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
-import { FileCheck, List, ArrowRight, Search, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { FileCheck, List, ArrowRight, Search, ShieldCheck, Lock } from 'lucide-react';
 import { formatFormCode } from '../../utils/formCode';
+import { BAGIAN_TEKNISI_META } from '../../utils/constants';
 
 export default function AvailableFormsPage({ onFillForm }) {
+  const { user } = useAuth();
   const [forms, setForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     loadForms();
-  }, []);
+  }, [user]);
 
   const loadForms = async () => {
     setLoading(true);
     try {
-      const data = await api.getForms(true); // Active forms only
+      // Pass user ID so backend filters forms if user has restricted AllowedFormIds
+      const data = await api.getForms(true, user?.id);
       setForms(data);
     } catch (err) {
       alert('Gagal memuat form checklist yang tersedia');
@@ -30,22 +34,43 @@ export default function AvailableFormsPage({ onFillForm }) {
       f.deskripsi?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const bagian = user?.bagianTeknisi || user?.BagianTeknisi;
+  const meta = BAGIAN_TEKNISI_META[bagian];
+  const isRestricted = !!(user?.allowedFormIds || user?.AllowedFormIds);
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 border-l-4 border-l-pertamina-blue shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-pertamina-red text-white">
               RU VI BALONGAN
             </span>
             <span className="text-xs text-pertamina-blue font-bold uppercase tracking-wider">
               Dokumen Inspeksi Lapangan
             </span>
+            {bagian && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                  meta?.color || 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${meta?.dotColor || 'bg-slate-500'}`} />
+                Bagian: {bagian}
+              </span>
+            )}
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight">Formulir Checklist Lapangan</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            Pilih formulir standar pemeriksaan kegiatan operasional yang aktif untuk dilakukan inspeksi fisik di area unit kilang.
+            {isRestricted ? (
+              <span className="text-pertamina-blue font-semibold flex items-center gap-1 mt-0.5">
+                <Lock className="w-3.5 h-3.5" />
+                Administrator telah mengatur pembatasan formulir khusus yang dapat Anda akses.
+              </span>
+            ) : (
+              'Pilih formulir standar pemeriksaan kegiatan operasional yang aktif untuk dilakukan inspeksi fisik di area unit kilang.'
+            )}
           </p>
         </div>
 
@@ -64,8 +89,19 @@ export default function AvailableFormsPage({ onFillForm }) {
       {loading ? (
         <div className="p-12 text-center text-slate-400 font-medium">Memuat katalog form checklist...</div>
       ) : filteredForms.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-500 text-sm shadow-sm">
-          {searchTerm ? 'Tidak ada form checklist yang cocok dengan pencarian.' : 'Belum ada form checklist aktif yang dapat diisi.'}
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-500 text-sm shadow-sm space-y-2">
+          <p className="font-bold text-slate-700">
+            {searchTerm
+              ? 'Tidak ada form checklist yang cocok dengan pencarian.'
+              : isRestricted
+              ? 'Anda belum memiliki hak akses ke formulir checklist manapun. Hubungi Administrator Kilang untuk membuka izin akses formulir.'
+              : 'Belum ada form checklist aktif yang dapat diisi.'}
+          </p>
+          {isRestricted && (
+            <p className="text-xs text-slate-400">
+              Hak akses formulir ditentukan oleh Administrator RU VI Balongan.
+            </p>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

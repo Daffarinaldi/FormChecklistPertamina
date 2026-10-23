@@ -9,7 +9,8 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  CalendarDays
 } from 'lucide-react';
 import pertaminaLogo from '../image/LogoPertamina.jpg';
 
@@ -25,12 +26,14 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     menuItems = [
       { id: 'admin-dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'admin-forms', label: 'Master Form Checklist', icon: FileCheck },
+      { id: 'admin-schedules', label: 'Jadwal & Reminder Bulanan', icon: CalendarDays },
       { id: 'admin-users', label: 'Kelola Akun Pengguna', icon: Users },
       { id: 'admin-history', label: 'Arsip Riwayat & PDF', icon: History },
     ];
   } else if (role === 'Teknisi') {
     menuItems = [
       { id: 'tech-dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'tech-schedules', label: 'Jadwal & Pengingat', icon: CalendarDays },
       { id: 'tech-available', label: 'Checklist Tersedia', icon: FilePlus },
       { id: 'tech-submissions', label: 'Lembar Checklist Saya', icon: Clock },
     ];
@@ -38,6 +41,8 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     menuItems = [
       { id: 'worker-dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'worker-pending', label: 'Menunggu Persetujuan', icon: AlertCircle },
+      { id: 'worker-schedules', label: 'Monitoring Jadwal Bulanan', icon: CalendarDays },
+      { id: 'worker-technicians', label: 'Penugasan Role Teknisi', icon: Users },
       { id: 'worker-history', label: 'Riwayat Persetujuan', icon: CheckCircle2 },
     ];
   }

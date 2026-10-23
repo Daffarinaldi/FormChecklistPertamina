@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import StatusBadge from '../../components/StatusBadge';
-import { Eye, Wrench, Clock, FileCheck, Search, ClipboardCheck, AlertCircle } from 'lucide-react';
+import { Eye, Wrench, FileCheck, Search, Printer } from 'lucide-react';
+import { printChecklistDocument } from '../../utils/printChecklist';
 
 export default function PendingApprovalPage({ onReviewSubmission }) {
   const [pendingList, setPendingList] = useState([]);
@@ -118,13 +119,23 @@ export default function PendingApprovalPage({ onReviewSubmission }) {
                       <StatusBadge status={item.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => onReviewSubmission(item.id)}
-                        className="bg-pertamina-blue hover:bg-pertamina-blue-dark text-white font-bold px-3.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm hover:shadow transition-all"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Tinjau & Verifikasi</span>
-                      </button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => printChecklistDocument(item.id)}
+                          className="bg-pertamina-red hover:bg-pertamina-red-hover text-white p-2 rounded-xl text-xs inline-flex items-center justify-center transition-all shadow-sm"
+                          title="Cetak Berita Acara / Unduh PDF"
+                          aria-label="Cetak Berita Acara / Unduh PDF"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => onReviewSubmission(item.id)}
+                          className="bg-pertamina-blue hover:bg-pertamina-blue-dark text-white font-bold px-3.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm hover:shadow transition-all"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Tinjau & Verifikasi</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -12,6 +12,10 @@ public class User
 
     public string Role { get; set; } = string.Empty;
 
+    public string? BagianTeknisi { get; set; }
+
+    public string? AllowedFormIds { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;

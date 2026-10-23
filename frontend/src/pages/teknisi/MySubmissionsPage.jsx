@@ -3,7 +3,7 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
-import { Edit3, Send, AlertTriangle, Eye, Wrench, UserCheck, Calendar, Search, Filter, CheckCircle2, XCircle } from 'lucide-react';
+import { Edit3, Send, AlertTriangle, Eye, Wrench, UserCheck, Calendar, Search, CheckCircle2, XCircle } from 'lucide-react';
 
 export default function MySubmissionsPage({ onEditSubmission }) {
   const { user } = useAuth();

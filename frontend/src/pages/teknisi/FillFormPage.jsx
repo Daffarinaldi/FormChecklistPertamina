@@ -13,13 +13,10 @@ import {
   CheckCircle2,
   XCircle,
   MinusCircle,
-  FileText,
   Calendar,
   Wrench,
   Building2,
-  Clock,
-  Sparkles,
-  Info
+  Clock
 } from 'lucide-react';
 
 export default function FillFormPage({ formId, submissionId, onBack, onSuccess }) {
@@ -27,6 +24,7 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
   const [form, setForm] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   // Form State: { itemId: { hasil: '', catatan: '' } }
   const [responses, setResponses] = useState({});
@@ -35,11 +33,24 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
 
   useEffect(() => {
     loadFormAndSubmission();
-  }, [formId, submissionId]);
+  }, [formId, submissionId, user]);
 
   const loadFormAndSubmission = async () => {
     setLoading(true);
+    setAccessDenied(false);
     try {
+      // Check permission if user is technician and has restriction
+      const allowedString = user?.allowedFormIds || user?.AllowedFormIds;
+      const userRole = user?.Role || user?.role;
+      if (userRole === 'Teknisi' && allowedString) {
+        const allowedIds = allowedString.split(/[,;\s]+/).map(Number).filter(Boolean);
+        const currentTargetId = Number(formId);
+        if (currentTargetId && !allowedIds.includes(currentTargetId)) {
+          setAccessDenied(true);
+          setLoading(false);
+          return;
+        }
+      }
       if (submissionId) {
         // Editing existing draft or revision
         const subData = await api.getSubmissionById(submissionId);
@@ -162,6 +173,28 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
       <div className="py-16 text-center">
         <div className="w-12 h-12 border-4 border-pertamina-red border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
         <p className="text-sm font-bold text-slate-600">Memuat Lembar Checklist Lapangan...</p>
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="p-8 text-center bg-white rounded-2xl border border-red-200 shadow-sm max-w-lg mx-auto space-y-4">
+        <div className="w-12 h-12 rounded-full bg-red-100 text-pertamina-red flex items-center justify-center mx-auto">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <div>
+          <h3 className="text-base font-black text-slate-900">Akses Formulir Dibatasi</h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Akun Anda tidak memiliki izin akses untuk membuka atau mengisi formulir checklist ini. Hak akses formulir telah dibatasi oleh Administrator Kilang RU VI.
+          </p>
+        </div>
+        <button
+          onClick={onBack}
+          className="px-5 py-2.5 bg-pertamina-blue hover:bg-pertamina-blue-dark text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+        >
+          Kembali ke Daftar Form Tersedia
+        </button>
       </div>
     );
   }

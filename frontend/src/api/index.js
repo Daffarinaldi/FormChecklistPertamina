@@ -49,6 +49,15 @@ export const api = {
     return handleResponse(res);
   },
 
+  assignTechnicianRole: async (id, data) => {
+    const res = await fetch(`${API_BASE_URL}/Users/${id}/technician-role`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
   deleteUser: async (id) => {
     const res = await fetch(`${API_BASE_URL}/Users/${id}`, {
       method: 'DELETE',
@@ -57,8 +66,11 @@ export const api = {
   },
 
   // Forms
-  getForms: async (activeOnly = false) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms?activeOnly=${activeOnly}`);
+  getForms: async (activeOnly = false, userId = null) => {
+    const url = new URL(`${API_BASE_URL}/ChecklistForms`);
+    if (activeOnly) url.searchParams.append('activeOnly', 'true');
+    if (userId) url.searchParams.append('userId', userId);
+    const res = await fetch(url.toString());
     return handleResponse(res);
   },
 
@@ -203,6 +215,59 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(workerReview),
+    });
+    return handleResponse(res);
+  },
+
+  // Schedules & Reminders
+  getSchedules: async ({ bulan, tahun, bagianTeknisi, userId, remindersOnly } = {}) => {
+    const url = new URL(`${API_BASE_URL}/ChecklistSchedules`);
+    if (bulan) url.searchParams.append('bulan', bulan);
+    if (tahun) url.searchParams.append('tahun', tahun);
+    if (bagianTeknisi) url.searchParams.append('bagianTeknisi', bagianTeknisi);
+    if (userId) url.searchParams.append('userId', userId);
+    if (remindersOnly) url.searchParams.append('remindersOnly', 'true');
+    const res = await fetch(url.toString());
+    return handleResponse(res);
+  },
+
+  getReminders: async (userId = null) => {
+    const url = new URL(`${API_BASE_URL}/ChecklistSchedules/reminders`);
+    if (userId) url.searchParams.append('userId', userId);
+    const res = await fetch(url.toString());
+    return handleResponse(res);
+  },
+
+  createSchedule: async (data) => {
+    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  updateSchedule: async (id, data) => {
+    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  deleteSchedule: async (id) => {
+    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
+      method: 'DELETE',
+    });
+    return handleResponse(res);
+  },
+
+  generateMonthlySchedules: async (bulan, tahun, defaultDeadlineDay = 28, createdBy = null) => {
+    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/generate-monthly`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bulan, tahun, defaultDeadlineDay, createdBy }),
     });
     return handleResponse(res);
   },

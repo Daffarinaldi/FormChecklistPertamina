@@ -161,6 +161,21 @@ public class ChecklistSubmissionsController : ControllerBase
             return BadRequest(new { message = "User pembuat submission harus ber-role Teknisi" });
         }
 
+        if (teknisi.Role == "Teknisi" && !string.IsNullOrWhiteSpace(teknisi.AllowedFormIds))
+        {
+            var allowedIds = teknisi.AllowedFormIds
+                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s.Trim(), out var parsedId) ? parsedId : (int?)null)
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .ToList();
+
+            if (!allowedIds.Contains(dto.FormId))
+            {
+                return BadRequest(new { message = "Anda tidak memiliki izin akses untuk mengisi form checklist ini" });
+            }
+        }
+
         string initialStatus = dto.SubmitImmediately ? "WaitingApproval" : "Draft";
         DateTime? submittedTime = dto.SubmitImmediately ? DateTime.Now : null;
 

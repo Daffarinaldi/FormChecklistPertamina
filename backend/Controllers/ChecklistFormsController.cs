@@ -34,7 +34,7 @@ public class ChecklistFormsController : ControllerBase
 
     // GET: api/checklistforms
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ChecklistForm>>> GetForms([FromQuery] bool? activeOnly)
+    public async Task<ActionResult<IEnumerable<ChecklistForm>>> GetForms([FromQuery] bool? activeOnly, [FromQuery] int? userId)
     {
         var query = _context.ChecklistForms
             .Include(f => f.Items.OrderBy(i => i.Urutan))
@@ -43,6 +43,22 @@ public class ChecklistFormsController : ControllerBase
         if (activeOnly.HasValue && activeOnly.Value)
         {
             query = query.Where(f => f.IsActive);
+        }
+
+        if (userId.HasValue && userId.Value > 0)
+        {
+            var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
+            if (user != null && user.Role == "Teknisi" && !string.IsNullOrWhiteSpace(user.AllowedFormIds))
+            {
+                var allowedIds = user.AllowedFormIds
+                    .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => int.TryParse(s.Trim(), out var parsedId) ? parsedId : (int?)null)
+                    .Where(id => id.HasValue)
+                    .Select(id => id!.Value)
+                    .ToList();
+
+                query = query.Where(f => allowedIds.Contains(f.Id));
+            }
         }
 
         var forms = await query
