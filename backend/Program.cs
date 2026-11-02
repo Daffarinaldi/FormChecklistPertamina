@@ -4,6 +4,17 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var portValue = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(portValue))
+{
+    if (!int.TryParse(portValue, out var port) || port is < 1 or > 65535)
+    {
+        throw new InvalidOperationException("The PORT environment variable must be a valid TCP port.");
+    }
+
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 // ==================================================
 // DATABASE - SQL SERVER
 // ==================================================
@@ -37,10 +48,14 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("ReactPolicy", policy =>
+    options.AddPolicy("FrontendPolicy", policy =>
     {
         policy
-            .WithOrigins("http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173")
+            .WithOrigins(
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:5173",
+                "https://form-checklist-pertamina.vercel.app")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -48,6 +63,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.UseCors("FrontendPolicy");
 
 // ==================================================
 // SEED DATABASE ON STARTUP
@@ -77,12 +94,6 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
-// ==================================================
-// HTTPS & CORS
-// ==================================================
-
-app.UseCors("ReactPolicy");
 
 app.MapControllers();
 
