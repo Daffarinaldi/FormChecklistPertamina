@@ -1,4 +1,20 @@
-const API_BASE_URL = 'http://localhost:5119/api';
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+
+const API_BASE_URL = (
+  configuredApiBaseUrl ||
+  (import.meta.env.DEV
+    ? 'http://localhost:5119/api'
+    : 'https://chute-december-froth.ngrok-free.dev/api')
+).replace(/\/+$/, '');
+
+const nativeFetch = globalThis.fetch.bind(globalThis);
+
+function apiFetch(input, init = {}) {
+  const headers = new Headers(init.headers);
+  headers.set('ngrok-skip-browser-warning', 'true');
+
+  return nativeFetch(input, { ...init, headers });
+}
 
 async function handleResponse(response) {
   if (!response.ok) {
@@ -12,7 +28,7 @@ async function handleResponse(response) {
 export const api = {
   // Auth
   login: async (username, password) => {
-    const res = await fetch(`${API_BASE_URL}/Auth/login`, {
+    const res = await apiFetch(`${API_BASE_URL}/Auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -21,18 +37,18 @@ export const api = {
   },
 
   getCurrentUser: async (userId) => {
-    const res = await fetch(`${API_BASE_URL}/Auth/me/${userId}`);
+    const res = await apiFetch(`${API_BASE_URL}/Auth/me/${userId}`);
     return handleResponse(res);
   },
 
   // Users
   getUsers: async () => {
-    const res = await fetch(`${API_BASE_URL}/Users`);
+    const res = await apiFetch(`${API_BASE_URL}/Users`);
     return handleResponse(res);
   },
 
   createUser: async (user) => {
-    const res = await fetch(`${API_BASE_URL}/Users`, {
+    const res = await apiFetch(`${API_BASE_URL}/Users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(user),
@@ -41,7 +57,7 @@ export const api = {
   },
 
   updateUser: async (id, user) => {
-    const res = await fetch(`${API_BASE_URL}/Users/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/Users/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(user),
@@ -50,7 +66,7 @@ export const api = {
   },
 
   assignTechnicianRole: async (id, data) => {
-    const res = await fetch(`${API_BASE_URL}/Users/${id}/technician-role`, {
+    const res = await apiFetch(`${API_BASE_URL}/Users/${id}/technician-role`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -59,7 +75,7 @@ export const api = {
   },
 
   deleteUser: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/Users/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/Users/${id}`, {
       method: 'DELETE',
     });
     return handleResponse(res);
@@ -70,17 +86,17 @@ export const api = {
     const url = new URL(`${API_BASE_URL}/ChecklistForms`);
     if (activeOnly) url.searchParams.append('activeOnly', 'true');
     if (userId) url.searchParams.append('userId', userId);
-    const res = await fetch(url.toString());
+    const res = await apiFetch(url.toString());
     return handleResponse(res);
   },
 
   getFormById: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms/${id}`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms/${id}`);
     return handleResponse(res);
   },
 
   createForm: async (form) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
@@ -89,7 +105,7 @@ export const api = {
   },
 
   importForm: async (formData) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms/import`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formData),
@@ -98,7 +114,7 @@ export const api = {
   },
 
   updateForm: async (id, form) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
@@ -107,7 +123,7 @@ export const api = {
   },
 
   deleteForm: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistForms/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms/${id}`, {
       method: 'DELETE',
     });
     return handleResponse(res);
@@ -115,12 +131,12 @@ export const api = {
 
   // Items
   getItemsByForm: async (formId) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistItems/form/${formId}`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistItems/form/${formId}`);
     return handleResponse(res);
   },
 
   createItem: async (item) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistItems`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistItems`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
@@ -129,7 +145,7 @@ export const api = {
   },
 
   updateItem: async (id, item) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistItems/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistItems/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
@@ -138,7 +154,7 @@ export const api = {
   },
 
   deleteItem: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistItems/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistItems/${id}`, {
       method: 'DELETE',
     });
     if (res.status === 240 || res.status === 204) return true;
@@ -147,37 +163,37 @@ export const api = {
 
   // Submissions
   getSubmissions: async (status = '') => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions?status=${status}`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions?status=${status}`);
     return handleResponse(res);
   },
 
   getSubmissionById: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/${id}`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/${id}`);
     return handleResponse(res);
   },
 
   getTechnicianSubmissions: async (userId) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/technician/${userId}`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/technician/${userId}`);
     return handleResponse(res);
   },
 
   getWorkerPendingSubmissions: async () => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/worker/pending`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/worker/pending`);
     return handleResponse(res);
   },
 
   getAdminHistory: async () => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/admin/history`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/admin/history`);
     return handleResponse(res);
   },
 
   getDashboardSummary: async () => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/dashboard-summary`);
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/dashboard-summary`);
     return handleResponse(res);
   },
 
   createSubmission: async (submissionData) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(submissionData),
@@ -186,7 +202,7 @@ export const api = {
   },
 
   updateSubmission: async (id, submissionData) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(submissionData),
@@ -195,14 +211,14 @@ export const api = {
   },
 
   submitSubmission: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/submit`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/submit`, {
       method: 'POST',
     });
     return handleResponse(res);
   },
 
   approveSubmission: async (id, workerReview) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/approve`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/approve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(workerReview),
@@ -211,7 +227,7 @@ export const api = {
   },
 
   requestRevision: async (id, workerReview) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/revision`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSubmissions/${id}/revision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(workerReview),
@@ -227,19 +243,19 @@ export const api = {
     if (bagianTeknisi) url.searchParams.append('bagianTeknisi', bagianTeknisi);
     if (userId) url.searchParams.append('userId', userId);
     if (remindersOnly) url.searchParams.append('remindersOnly', 'true');
-    const res = await fetch(url.toString());
+    const res = await apiFetch(url.toString());
     return handleResponse(res);
   },
 
   getReminders: async (userId = null) => {
     const url = new URL(`${API_BASE_URL}/ChecklistSchedules/reminders`);
     if (userId) url.searchParams.append('userId', userId);
-    const res = await fetch(url.toString());
+    const res = await apiFetch(url.toString());
     return handleResponse(res);
   },
 
   createSchedule: async (data) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSchedules`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -248,7 +264,7 @@ export const api = {
   },
 
   updateSchedule: async (id, data) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -257,14 +273,14 @@ export const api = {
   },
 
   deleteSchedule: async (id) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSchedules/${id}`, {
       method: 'DELETE',
     });
     return handleResponse(res);
   },
 
   generateMonthlySchedules: async (bulan, tahun, defaultDeadlineDay = 28, createdBy = null) => {
-    const res = await fetch(`${API_BASE_URL}/ChecklistSchedules/generate-monthly`, {
+    const res = await apiFetch(`${API_BASE_URL}/ChecklistSchedules/generate-monthly`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bulan, tahun, defaultDeadlineDay, createdBy }),

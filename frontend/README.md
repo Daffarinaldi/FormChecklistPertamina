@@ -1,5 +1,28 @@
 # React + Vite
 
+## Backend API configuration
+
+The frontend uses `VITE_API_BASE_URL` as the backend API base URL, including `/api`.
+For local development, it defaults to `http://localhost:5119/api`.
+
+For Vercel:
+
+1. Open **Project Settings → Environment Variables**.
+2. Add `VITE_API_BASE_URL` with the public HTTPS address of the backend:
+   `https://chute-december-froth.ngrok-free.dev/api`.
+3. Apply it to the **Production** environment and redeploy the frontend.
+4. Keep the ngrok tunnel running and make sure it forwards to the backend port
+   (`5119` with the current backend configuration).
+
+API requests include ngrok's browser-warning bypass header so the tunnel returns
+the API response instead of the ngrok interstitial page.
+
+Do not use `localhost` as the production API URL: on another device, it points to
+that device rather than the computer running the backend.
+
+The backend must allow the frontend's Vercel origin through CORS. The current
+backend configuration allows `https://form-checklist-pertamina.vercel.app`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

@@ -1,19 +1,16 @@
+
 using Backend.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var portValue = Environment.GetEnvironmentVariable("PORT");
-if (!string.IsNullOrWhiteSpace(portValue))
-{
-    if (!int.TryParse(portValue, out var port) || port is < 1 or > 65535)
-    {
-        throw new InvalidOperationException("The PORT environment variable must be a valid TCP port.");
-    }
+// ==================================================
+// SERVER CONFIGURATION
+// ==================================================
 
-    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
-}
+// Backend berjalan pada port 5119
+builder.WebHost.UseUrls("http://0.0.0.0:5119");
 
 // ==================================================
 // DATABASE - SQL SERVER
@@ -31,8 +28,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
-        options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
-        options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+        options.JsonSerializerOptions.ReferenceHandler =
+            ReferenceHandler.IgnoreCycles;
+
+        options.JsonSerializerOptions.DefaultIgnoreCondition =
+            JsonIgnoreCondition.WhenWritingNull;
     });
 
 // ==================================================
@@ -43,7 +43,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // ==================================================
-// CORS - REACT JS
+// CORS - REACT JS & VERCEL
 // ==================================================
 
 builder.Services.AddCors(options =>
@@ -55,16 +55,39 @@ builder.Services.AddCors(options =>
                 "http://localhost:5173",
                 "http://localhost:3000",
                 "http://127.0.0.1:5173",
-                "https://form-checklist-pertamina.vercel.app")
+                "https://form-checklist-pertamina.vercel.app"
+            )
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
     });
 });
 
+// ==================================================
+// BUILD APPLICATION
+// ==================================================
+
 var app = builder.Build();
 
+// ==================================================
+// CORS MIDDLEWARE
+// ==================================================
+
 app.UseCors("FrontendPolicy");
+
+// ==================================================
+// ROOT ENDPOINT - HEALTH CHECK
+// ==================================================
+
+app.MapGet("/", () =>
+{
+    return Results.Ok(new
+    {
+        status = "Online",
+        message = "Form Checklist Pertamina API is running",
+        port = 5119
+    });
+});
 
 // ==================================================
 // SEED DATABASE ON STARTUP
@@ -73,15 +96,23 @@ app.UseCors("FrontendPolicy");
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
+
     try
     {
-        var dbContext = services.GetRequiredService<ApplicationDbContext>();
+        var dbContext =
+            services.GetRequiredService<ApplicationDbContext>();
+
         await DbInitializer.SeedDataAsync(dbContext);
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while seeding the database.");
+        var logger =
+            services.GetRequiredService<ILogger<Program>>();
+
+        logger.LogError(
+            ex,
+            "An error occurred while seeding the database."
+        );
     }
 }
 
@@ -95,6 +126,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// ==================================================
+// MAP CONTROLLERS
+// ==================================================
+
 app.MapControllers();
+
+// ==================================================
+// RUN APPLICATION
+// ==================================================
 
 app.Run();
