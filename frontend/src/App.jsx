@@ -3,7 +3,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/auth/LoginPage';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
-import SwitchRoleModal from './components/SwitchRoleModal';
 
 // Admin pages
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -30,7 +29,6 @@ import MonthlySchedulePage from './pages/schedule/MonthlySchedulePage';
 function MainApp() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('');
-  const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
 
   // Dynamic parameters for views
   const [fillFormId, setFillFormId] = useState(null);
@@ -73,7 +71,7 @@ function MainApp() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 font-sans">
-      <Navbar onSwitchUser={() => setIsSwitchModalOpen(true)} />
+      <Navbar />
 
       <div className="flex flex-1 items-start">
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
@@ -142,8 +140,6 @@ function MainApp() {
           )}
         </main>
       </div>
-
-      <SwitchRoleModal isOpen={isSwitchModalOpen} onClose={() => setIsSwitchModalOpen(false)} />
     </div>
   );
 }

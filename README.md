@@ -93,8 +93,6 @@ Aplikasi telah dilengkapi dengan data *seed* otomatis saat pertama kali dijalank
 | **`teknisi1`** | `123` | **Teknisi** | Budi Santoso (Teknisi) | Pengisi Form & Penanganan Revisi |
 | **`pekerja1`** | `123` | **Pekerja** | Andi Wijaya (Pekerja) | Pemeriksa & Penyetuju Checklist |
 
-> *Catatan: Pada tampilan header aplikasi, tersedia tombol **"Switch Role"** untuk mempermudah pengujian alur 3 role secara langsung.*
-
 ---
 
 ## 4. Cara Menjalankan Aplikasi
