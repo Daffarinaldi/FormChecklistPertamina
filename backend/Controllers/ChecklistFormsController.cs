@@ -9,6 +9,7 @@ public class FormImportDto
 {
     public string NamaForm { get; set; } = string.Empty;
     public string? Deskripsi { get; set; }
+    public string? BagianTeknisi { get; set; }
     public int CreatedBy { get; set; }
     public List<ItemImportDto> Items { get; set; } = new();
 }
@@ -48,16 +49,11 @@ public class ChecklistFormsController : ControllerBase
         if (userId.HasValue && userId.Value > 0)
         {
             var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
-            if (user != null && user.Role == "Teknisi" && !string.IsNullOrWhiteSpace(user.AllowedFormIds))
+            if (user != null && user.Role == "Teknisi")
             {
-                var allowedIds = user.AllowedFormIds
-                    .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Select(s => int.TryParse(s.Trim(), out var parsedId) ? parsedId : (int?)null)
-                    .Where(id => id.HasValue)
-                    .Select(id => id!.Value)
-                    .ToList();
-
-                query = query.Where(f => allowedIds.Contains(f.Id));
+                query = query.Where(f =>
+                    string.IsNullOrEmpty(f.BagianTeknisi) ||
+                    f.BagianTeknisi == user.BagianTeknisi);
             }
         }
 
@@ -70,7 +66,7 @@ public class ChecklistFormsController : ControllerBase
 
     // GET: api/checklistforms/1
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<ChecklistForm>> GetForm(int id)
+    public async Task<ActionResult<ChecklistForm>> GetForm(int id, [FromQuery] int? userId)
     {
         var form = await _context.ChecklistForms
             .Include(f => f.Items.OrderBy(i => i.Urutan))
@@ -79,10 +75,21 @@ public class ChecklistFormsController : ControllerBase
 
         if (form == null)
         {
-            return NotFound(new
+            return NotFound(new { message = "Form checklist tidak ditemukan" });
+        }
+
+        if (userId.HasValue && userId.Value > 0)
+        {
+            var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
+            if (user?.Role == "Teknisi" &&
+                !string.IsNullOrWhiteSpace(form.BagianTeknisi) &&
+                !string.Equals(user.BagianTeknisi, form.BagianTeknisi, StringComparison.OrdinalIgnoreCase))
             {
-                message = "Form checklist tidak ditemukan"
-            });
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Form checklist ini tidak sesuai dengan spesialisasi Teknisi Anda"
+                });
+            }
         }
 
         return Ok(form);
@@ -120,6 +127,7 @@ public class ChecklistFormsController : ControllerBase
         }
 
         form.Id = 0;
+        form.BagianTeknisi = string.IsNullOrWhiteSpace(form.BagianTeknisi) ? null : form.BagianTeknisi.Trim();
         form.CreatedAt = DateTime.Now;
         form.IsActive = true;
 
@@ -154,6 +162,7 @@ public class ChecklistFormsController : ControllerBase
         {
             NamaForm = dto.NamaForm,
             Deskripsi = dto.Deskripsi,
+            BagianTeknisi = string.IsNullOrWhiteSpace(dto.BagianTeknisi) ? null : dto.BagianTeknisi.Trim(),
             CreatedBy = creatorId,
             IsActive = true,
             CreatedAt = DateTime.Now
@@ -204,6 +213,9 @@ public class ChecklistFormsController : ControllerBase
 
         form.NamaForm = updatedForm.NamaForm;
         form.Deskripsi = updatedForm.Deskripsi;
+        form.BagianTeknisi = string.IsNullOrWhiteSpace(updatedForm.BagianTeknisi)
+            ? null
+            : updatedForm.BagianTeknisi.Trim();
         form.IsActive = updatedForm.IsActive;
         form.UpdatedAt = DateTime.Now;
 

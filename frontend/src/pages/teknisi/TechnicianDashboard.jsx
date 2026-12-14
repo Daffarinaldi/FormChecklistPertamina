@@ -72,7 +72,7 @@ export default function TechnicianDashboard({ onNavigate, onFillForm }) {
 
   const bagian = user?.bagianTeknisi || user?.BagianTeknisi;
   const meta = BAGIAN_TEKNISI_META[bagian];
-  const isRestricted = !!(user?.allowedFormIds || user?.AllowedFormIds);
+  const isSpecialized = Boolean(bagian);
 
   return (
     <div className="space-y-6">
@@ -92,9 +92,9 @@ export default function TechnicianDashboard({ onNavigate, onFillForm }) {
                 Bagian: {bagian}
               </span>
             )}
-            {isRestricted && (
+            {isSpecialized && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-400 text-slate-900">
-                <Lock className="w-3 h-3" /> Akses Khusus
+                <Lock className="w-3 h-3" /> Form {bagian}
               </span>
             )}
           </div>
@@ -181,6 +181,10 @@ export default function TechnicianDashboard({ onNavigate, onFillForm }) {
                         <span className="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
                           Selesai
                         </span>
+                      ) : s.isHariIni ? (
+                        <span className="text-[10px] font-black text-amber-900 bg-amber-200 border border-amber-400 px-2 py-0.5 rounded-md animate-pulse">
+                          Deadline Hari Ini!
+                        </span>
                       ) : s.isOverdue ? (
                         <span className="text-[10px] font-black text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md animate-pulse">
                           Lewat Deadline
@@ -196,9 +200,16 @@ export default function TechnicianDashboard({ onNavigate, onFillForm }) {
                       )}
                     </div>
 
-                    <h4 className="font-black text-xs text-slate-900 line-clamp-1">
-                      {s.namaForm}
-                    </h4>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="font-black text-xs text-slate-900 line-clamp-1">
+                        {s.namaForm}
+                      </h4>
+                      {s.tipeJadwal === 'MingguanRutin' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 bg-blue-100 text-blue-800 rounded">
+                          Rutin {s.hariRutinLabel || 'Rabu'}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[10px] text-slate-500 mt-0.5">
                       Deadline: {deadlineDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </p>

@@ -426,7 +426,7 @@ export async function printChecklistDocument(submissionOrId) {
       <div class="header">
         <div>
           <h1 class="corp-title">PERTAMINA</h1>
-          <div class="corp-sub">PT KILANG PERTAMINA INTERNASIONAL</div>
+          <div class="corp-sub">PT PERTAMINA PATRA NIAGA</div>
           <div class="corp-unit">REFINERY UNIT VI BALONGAN - JAWA BARAT</div>
         </div>
         <div class="doc-badge">
@@ -503,7 +503,7 @@ export async function printChecklistDocument(submissionOrId) {
       </div>
 
       <div class="footer-note">
-        Dokumen resmi Sistem Checklist Digital Kilang PT Kilang Pertamina Internasional RU VI Balongan.
+        Dokumen resmi Sistem Checklist Digital Kilang PT Pertamina Patra Niaga RU VI Balongan.
         Dicetak secara elektronik pada: ${new Date().toLocaleString('id-ID')}.
       </div>
 

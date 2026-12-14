@@ -1,14 +1,3 @@
-export const BAGIAN_TEKNISI_OPTIONS = [
-  'Teknisi Proses',
-  'Mekanikal',
-  'Instrumen dan Kontrol',
-  'Elektrikal',
-  'Inspeksi',
-  'Laboratorium',
-  'HSSE',
-  'Utility',
-];
-
 export const BAGIAN_TEKNISI_META = {
   'Teknisi Proses': {
     label: 'Teknisi Proses',
@@ -59,3 +48,10 @@ export const BAGIAN_TEKNISI_META = {
     description: 'Penyediaan steam, air pendingin (cooling water), nitrogen, dan udara instrumen',
   },
 };
+
+const SOLID_SPECIALTY_COLOR = {
+  color: 'bg-pertamina-red text-white border-red-800',
+  dotColor: 'bg-white',
+};
+
+export const getSpecialtyColors = () => SOLID_SPECIALTY_COLOR;

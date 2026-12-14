@@ -104,7 +104,7 @@ export default function AdminHistoryPage() {
         <div class="header">
           <div>
             <h1 class="corp-title">PERTAMINA</h1>
-            <div class="corp-sub">PT KILANG PERTAMINA INTERNASIONAL</div>
+            <div class="corp-sub">PT PERTAMINA PATRA NIAGA</div>
             <div class="corp-unit">REFINERY UNIT VI BALONGAN - JAWA BARAT</div>
           </div>
           <div class="doc-badge">
@@ -185,9 +185,6 @@ export default function AdminHistoryPage() {
           </div>
         </div>
 
-        <div class="footer-note">
-          Dokumen ini merupakan arsip resmi inspeksi teknis lapangan PT Kilang Pertamina Internasional RU VI Balongan.
-        </div>
       </body>
       </html>
     `;

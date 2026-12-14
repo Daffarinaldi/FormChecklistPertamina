@@ -30,6 +30,9 @@ namespace backend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BagianTeknisi")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -147,14 +150,24 @@ namespace backend.Migrations
                     b.Property<int>("FormId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("HariRutin")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<int>("Tahun")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("TanggalKhusus")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("TargetTeknisiId")
                         .HasColumnType("int");
+
+                    b.Property<string>("TipeJadwal")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -165,6 +178,21 @@ namespace backend.Migrations
                     b.HasIndex("TargetTeknisiId");
 
                     b.ToTable("ChecklistSchedules");
+                });
+
+            modelBuilder.Entity("Backend.Models.ChecklistScheduleTechnician", b =>
+                {
+                    b.Property<int>("ChecklistScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TechnicianId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ChecklistScheduleId", "TechnicianId");
+
+                    b.HasIndex("TechnicianId");
+
+                    b.ToTable("ChecklistScheduleTechnicians");
                 });
 
             modelBuilder.Entity("Backend.Models.ChecklistSubmission", b =>
@@ -217,7 +245,7 @@ namespace backend.Migrations
                     b.ToTable("ChecklistSubmissions");
                 });
 
-            modelBuilder.Entity("Backend.Models.User", b =>
+            modelBuilder.Entity("Backend.Models.TechnicianSpecialty", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -225,8 +253,26 @@ namespace backend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("AllowedFormIds")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TechnicianSpecialties");
+                });
+
+            modelBuilder.Entity("Backend.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("BagianTeknisi")
                         .HasColumnType("nvarchar(max)");
@@ -324,6 +370,25 @@ namespace backend.Migrations
                     b.Navigation("TargetTeknisi");
                 });
 
+            modelBuilder.Entity("Backend.Models.ChecklistScheduleTechnician", b =>
+                {
+                    b.HasOne("Backend.Models.ChecklistSchedule", "Schedule")
+                        .WithMany("AssignedTechnicians")
+                        .HasForeignKey("ChecklistScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.User", "Technician")
+                        .WithMany()
+                        .HasForeignKey("TechnicianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+
+                    b.Navigation("Technician");
+                });
+
             modelBuilder.Entity("Backend.Models.ChecklistSubmission", b =>
                 {
                     b.HasOne("Backend.Models.ChecklistForm", "Form")
@@ -353,6 +418,11 @@ namespace backend.Migrations
             modelBuilder.Entity("Backend.Models.ChecklistForm", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Backend.Models.ChecklistSchedule", b =>
+                {
+                    b.Navigation("AssignedTechnicians");
                 });
 
             modelBuilder.Entity("Backend.Models.ChecklistSubmission", b =>

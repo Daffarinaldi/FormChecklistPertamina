@@ -49,7 +49,8 @@ export default function WorkerDashboard({ onNavigate, onReviewSubmission }) {
 
       const scheds = await api.getSchedules({
         bulan: currentMonth,
-        tahun: currentYear
+        tahun: currentYear,
+        userId: user?.id || user?.Id
       });
       setMonthSchedules(scheds || []);
     } catch (err) {

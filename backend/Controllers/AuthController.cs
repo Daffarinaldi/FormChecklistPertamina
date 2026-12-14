@@ -45,7 +45,6 @@ public class AuthController : ControllerBase
             NamaLengkap = user.NamaLengkap,
             Role = user.Role,
             BagianTeknisi = user.BagianTeknisi,
-            AllowedFormIds = user.AllowedFormIds,
             IsActive = user.IsActive
         });
     }
@@ -66,7 +65,6 @@ public class AuthController : ControllerBase
             NamaLengkap = user.NamaLengkap,
             Role = user.Role,
             BagianTeknisi = user.BagianTeknisi,
-            AllowedFormIds = user.AllowedFormIds,
             IsActive = user.IsActive
         });
     }

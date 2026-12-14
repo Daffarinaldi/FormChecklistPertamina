@@ -39,18 +39,6 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
     setLoading(true);
     setAccessDenied(false);
     try {
-      // Check permission if user is technician and has restriction
-      const allowedString = user?.allowedFormIds || user?.AllowedFormIds;
-      const userRole = user?.Role || user?.role;
-      if (userRole === 'Teknisi' && allowedString) {
-        const allowedIds = allowedString.split(/[,;\s]+/).map(Number).filter(Boolean);
-        const currentTargetId = Number(formId);
-        if (currentTargetId && !allowedIds.includes(currentTargetId)) {
-          setAccessDenied(true);
-          setLoading(false);
-          return;
-        }
-      }
       if (submissionId) {
         // Editing existing draft or revision
         const subData = await api.getSubmissionById(submissionId);
@@ -58,7 +46,7 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
         setCatatanTeknisi(subData.catatanTeknisi || '');
 
         const targetFormId = subData.formId;
-        const formData = await api.getFormById(targetFormId);
+        const formData = await api.getFormById(targetFormId, user?.id);
         setForm(formData);
 
         // Prepopulate responses
@@ -72,7 +60,7 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
         setResponses(respMap);
       } else if (formId) {
         // Filling new form
-        const formData = await api.getFormById(formId);
+        const formData = await api.getFormById(formId, user?.id);
         setForm(formData);
 
         // Initialize default responses for each item
@@ -87,7 +75,11 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
         setResponses(respMap);
       }
     } catch (err) {
-      alert('Gagal memuat form checklist');
+      if (err.message?.includes('403')) {
+        setAccessDenied(true);
+      } else {
+        alert(err.message || 'Gagal memuat form checklist');
+      }
     } finally {
       setLoading(false);
     }
@@ -186,7 +178,7 @@ export default function FillFormPage({ formId, submissionId, onBack, onSuccess }
         <div>
           <h3 className="text-base font-black text-slate-900">Akses Formulir Dibatasi</h3>
           <p className="text-xs text-slate-500 mt-1">
-            Akun Anda tidak memiliki izin akses untuk membuka atau mengisi formulir checklist ini. Hak akses formulir telah dibatasi oleh Administrator Kilang RU VI.
+            Spesialisasi Anda tidak sesuai dengan form checklist ini. Form hanya dapat dibuka oleh Teknisi dengan spesialisasi yang sama.
           </p>
         </div>
         <button

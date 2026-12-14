@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { FileCheck, List, ArrowRight, Search, ShieldCheck, Lock } from 'lucide-react';
+import { FileCheck, List, ArrowRight, Search, ShieldCheck } from 'lucide-react';
 import { formatFormCode } from '../../utils/formCode';
 import { BAGIAN_TEKNISI_META } from '../../utils/constants';
 
@@ -18,7 +18,7 @@ export default function AvailableFormsPage({ onFillForm }) {
   const loadForms = async () => {
     setLoading(true);
     try {
-      // Pass user ID so backend filters forms if user has restricted AllowedFormIds
+      // The backend returns general forms and forms matching the technician's specialty.
       const data = await api.getForms(true, user?.id);
       setForms(data);
     } catch (err) {
@@ -36,7 +36,6 @@ export default function AvailableFormsPage({ onFillForm }) {
 
   const bagian = user?.bagianTeknisi || user?.BagianTeknisi;
   const meta = BAGIAN_TEKNISI_META[bagian];
-  const isRestricted = !!(user?.allowedFormIds || user?.AllowedFormIds);
 
   return (
     <div className="space-y-6">
@@ -63,14 +62,7 @@ export default function AvailableFormsPage({ onFillForm }) {
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight">Formulir Checklist Lapangan</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            {isRestricted ? (
-              <span className="text-pertamina-blue font-semibold flex items-center gap-1 mt-0.5">
-                <Lock className="w-3.5 h-3.5" />
-                Administrator telah mengatur pembatasan formulir khusus yang dapat Anda akses.
-              </span>
-            ) : (
-              'Pilih formulir standar pemeriksaan kegiatan operasional yang aktif untuk dilakukan inspeksi fisik di area unit kilang.'
-            )}
+            Daftar form menyesuaikan spesialisasi Anda. Form umum tersedia untuk semua teknisi.
           </p>
         </div>
 
@@ -93,15 +85,8 @@ export default function AvailableFormsPage({ onFillForm }) {
           <p className="font-bold text-slate-700">
             {searchTerm
               ? 'Tidak ada form checklist yang cocok dengan pencarian.'
-              : isRestricted
-              ? 'Anda belum memiliki hak akses ke formulir checklist manapun. Hubungi Administrator Kilang untuk membuka izin akses formulir.'
-              : 'Belum ada form checklist aktif yang dapat diisi.'}
+              : 'Belum ada form aktif untuk spesialisasi Anda. Hubungi Admin untuk memeriksa pengaturan spesialisasi form.'}
           </p>
-          {isRestricted && (
-            <p className="text-xs text-slate-400">
-              Hak akses formulir ditentukan oleh Administrator RU VI Balongan.
-            </p>
-          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -133,6 +118,9 @@ export default function AvailableFormsPage({ onFillForm }) {
                 <p className="text-xs text-slate-500 line-clamp-3 mb-4 leading-relaxed">
                   {form.deskripsi || 'Standar pemeriksaan berkala kegiatan operasi & keandalan unit Balongan.'}
                 </p>
+                <span className="inline-flex w-fit mb-4 px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">
+                  {form.bagianTeknisi || 'Umum'}
+                </span>
 
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mb-5">
                   <List className="w-4 h-4 text-pertamina-blue shrink-0" />

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { formatFormCode } from '../../utils/formCode';
-import { BAGIAN_TEKNISI_OPTIONS } from '../../utils/constants';
 import Modal from '../../components/Modal';
+import { useConfirm } from '../../context/ConfirmDialogContext';
 import {
   CalendarDays,
   Clock,
@@ -47,7 +47,10 @@ export default function MonthlySchedulePage({
   onReviewSubmission
 }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const role = user?.Role || user?.role;
+  const userId = user?.id || user?.Id;
+  const workerSpecialty = user?.bagianTeknisi || user?.BagianTeknisi || '';
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
@@ -58,6 +61,7 @@ export default function MonthlySchedulePage({
   const [schedules, setSchedules] = useState([]);
   const [activeForms, setActiveForms] = useState([]);
   const [technicianUsers, setTechnicianUsers] = useState([]);
+  const [specialties, setSpecialties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState(null);
@@ -70,13 +74,52 @@ export default function MonthlySchedulePage({
   // Form states for manual create/edit
   const [formInput, setFormInput] = useState({
     formId: '',
+    tipeJadwal: 'Bulanan', // 'Bulanan' | 'MingguanRutin' | 'Harian'
+    hariRutin: 3, // Default 3 = Rabu
+    tanggalKhusus: '',
     bulan: currentMonth,
     tahun: currentYear,
     deadline: '',
     bagianTeknisi: '',
-    targetTeknisiId: '',
+    targetTeknisiIds: [],
     catatan: ''
   });
+
+  const [filterTipeJadwal, setFilterTipeJadwal] = useState('ALL'); // ALL, Bulanan, MingguanRutin, Harian
+  const [filterHanyaHariIni, setFilterHanyaHariIni] = useState(false);
+  const availableTechnicians = technicianUsers.filter((tech) =>
+    !formInput.bagianTeknisi || tech.bagianTeknisi === formInput.bagianTeknisi
+  );
+
+  const handleSpecialtyChange = (specialty) => {
+    setFormInput((current) => ({
+      ...current,
+      bagianTeknisi: specialty,
+      targetTeknisiIds: current.targetTeknisiIds.filter((id) =>
+        technicianUsers.some((tech) =>
+          String(tech.id) === String(id) && tech.bagianTeknisi === specialty
+        )
+      )
+    }));
+  };
+
+  const handleTechnicianGroupChange = (event) => {
+    const targetIds = Array.from(event.target.selectedOptions, (option) => option.value);
+    const selectedTechnicians = technicianUsers.filter((tech) =>
+      targetIds.includes(String(tech.id))
+    );
+    const selectedSpecialties = [...new Set(selectedTechnicians.map((tech) => tech.bagianTeknisi))];
+    if (selectedSpecialties.length > 1) {
+      showToast('Semua anggota grup harus memiliki spesialisasi yang sama.', 'error');
+      return;
+    }
+
+    setFormInput((current) => ({
+      ...current,
+      bagianTeknisi: current.bagianTeknisi || selectedSpecialties[0] || '',
+      targetTeknisiIds: targetIds
+    }));
+  };
 
   useEffect(() => {
     loadSchedules();
@@ -88,12 +131,20 @@ export default function MonthlySchedulePage({
 
   const loadPrerequisites = async () => {
     try {
-      const forms = await api.getForms(true);
-      setActiveForms(forms || []);
+      const [forms, specialtyData] = await Promise.all([
+        api.getForms(true),
+        api.getTechnicianSpecialties(),
+      ]);
+      setActiveForms((forms || []).filter((form) =>
+        role !== 'Pekerja' ||
+        !form.bagianTeknisi ||
+        form.bagianTeknisi === workerSpecialty
+      ));
+      setSpecialties(specialtyData || []);
 
-      if (role === 'Admin' || role === 'Pekerja') {
-        const users = await api.getUsers();
-        setTechnicianUsers((users || []).filter((u) => u.role === 'Teknisi' || u.Role === 'Teknisi'));
+      if ((role === 'Admin' || role === 'Pekerja') && userId) {
+        const users = await api.getAssignableTechnicians(userId);
+        setTechnicianUsers(users || []);
       }
     } catch (err) {
       console.error('Error loading prerequisites:', err);
@@ -106,7 +157,7 @@ export default function MonthlySchedulePage({
       const data = await api.getSchedules({
         bulan: selectedBulan,
         tahun: selectedTahun,
-        userId: role === 'Teknisi' ? user?.id : null
+        userId
       });
       setSchedules(data || []);
     } catch (err) {
@@ -123,9 +174,13 @@ export default function MonthlySchedulePage({
 
   // 1-Click Generate Monthly Schedule for all active forms
   const handleGenerateMonthly = async () => {
-    if (!window.confirm(`Buat jadwal checklist otomatis untuk seluruh Form Aktif di periode ${NAMA_BULAN[selectedBulan]} ${selectedTahun} (Batas deadline default tgl 28)?`)) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: 'Buat jadwal bulanan?',
+      message: `Buat jadwal checklist otomatis untuk semua form aktif periode ${NAMA_BULAN[selectedBulan]} ${selectedTahun} dengan batas waktu tanggal 28?`,
+      confirmLabel: 'Ya, buat jadwal',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
 
     setGenerating(true);
     try {
@@ -133,7 +188,7 @@ export default function MonthlySchedulePage({
         selectedBulan,
         selectedTahun,
         28,
-        user?.id
+        userId
       );
       showToast(res.message || 'Jadwal bulanan berhasil dipastikan!');
       await loadSchedules();
@@ -146,17 +201,23 @@ export default function MonthlySchedulePage({
 
   // Open Create Manual Modal
   const handleOpenCreateModal = () => {
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+
     // Default deadline to 28th of selected month
     const defaultDate = new Date(selectedTahun, selectedBulan - 1, 28);
     const dateStr = defaultDate.toISOString().split('T')[0];
 
     setFormInput({
       formId: activeForms.length > 0 ? activeForms[0].id : '',
+      tipeJadwal: 'Bulanan',
+      hariRutin: 3, // Default Rabu
+      tanggalKhusus: todayStr,
       bulan: selectedBulan,
       tahun: selectedTahun,
       deadline: dateStr,
-      bagianTeknisi: '',
-      targetTeknisiId: '',
+      bagianTeknisi: role === 'Pekerja' ? workerSpecialty : '',
+      targetTeknisiIds: [],
       catatan: ''
     });
     setIsCreateModalOpen(true);
@@ -171,15 +232,23 @@ export default function MonthlySchedulePage({
     }
 
     try {
+      let deadlineIso = new Date(formInput.deadline).toISOString();
+      if (formInput.tipeJadwal === 'Harian' && formInput.tanggalKhusus) {
+        deadlineIso = new Date(`${formInput.tanggalKhusus}T23:59:59`).toISOString();
+      }
+
       await api.createSchedule({
         formId: parseInt(formInput.formId),
         bulan: parseInt(formInput.bulan),
         tahun: parseInt(formInput.tahun),
-        deadline: new Date(formInput.deadline).toISOString(),
+        deadline: deadlineIso,
         bagianTeknisi: formInput.bagianTeknisi || null,
-        targetTeknisiId: formInput.targetTeknisiId ? parseInt(formInput.targetTeknisiId) : null,
-        catatan: formInput.catatan || null,
-        createdBy: user?.id
+        targetTeknisiIds: formInput.targetTeknisiIds.map(Number),
+        createdBy: userId,
+        tipeJadwal: formInput.tipeJadwal,
+        hariRutin: formInput.tipeJadwal === 'MingguanRutin' ? parseInt(formInput.hariRutin) : null,
+        tanggalKhusus: formInput.tipeJadwal === 'Harian' && formInput.tanggalKhusus ? new Date(`${formInput.tanggalKhusus}T00:00:00`).toISOString() : null,
+        catatan: formInput.catatan || null
       });
       setIsCreateModalOpen(false);
       showToast('Jadwal checklist berhasil ditambahkan');
@@ -190,13 +259,28 @@ export default function MonthlySchedulePage({
   };
 
   // Open Edit Modal
-  const handleOpenEditModal = (schedule) => {
+  const handleOpenEditModal = async (schedule) => {
+    const confirmed = await confirm({
+      title: 'Edit jadwal checklist?',
+      message: `Apakah Anda yakin ingin mengedit jadwal checklist "${schedule.namaForm}"?`,
+      confirmLabel: 'Ya, edit jadwal',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setSelectedSchedule(schedule);
     const dateStr = schedule.deadline ? schedule.deadline.split('T')[0] : '';
+    const tglKhususStr = schedule.tanggalKhusus ? schedule.tanggalKhusus.split('T')[0] : '';
+
     setFormInput({
+      tipeJadwal: schedule.tipeJadwal || 'Bulanan',
+      hariRutin: schedule.hariRutin !== null && schedule.hariRutin !== undefined ? schedule.hariRutin : 3,
+      tanggalKhusus: tglKhususStr || dateStr,
       deadline: dateStr,
-      bagianTeknisi: schedule.bagianTeknisi || '',
-      targetTeknisiId: schedule.targetTeknisiId ? String(schedule.targetTeknisiId) : '',
+      bagianTeknisi: role === 'Pekerja' ? workerSpecialty : schedule.bagianTeknisi || '',
+      targetTeknisiIds: schedule.targetTeknisiIds?.length
+        ? schedule.targetTeknisiIds.map(String)
+        : (schedule.targetTeknisiId ? [String(schedule.targetTeknisiId)] : []),
       catatan: schedule.catatan || ''
     });
     setIsEditModalOpen(true);
@@ -208,10 +292,19 @@ export default function MonthlySchedulePage({
     if (!selectedSchedule) return;
 
     try {
+      let deadlineIso = new Date(formInput.deadline).toISOString();
+      if (formInput.tipeJadwal === 'Harian' && formInput.tanggalKhusus) {
+        deadlineIso = new Date(`${formInput.tanggalKhusus}T23:59:59`).toISOString();
+      }
+
       await api.updateSchedule(selectedSchedule.id, {
-        deadline: new Date(formInput.deadline).toISOString(),
+        deadline: deadlineIso,
         bagianTeknisi: formInput.bagianTeknisi || null,
-        targetTeknisiId: formInput.targetTeknisiId ? parseInt(formInput.targetTeknisiId) : null,
+        targetTeknisiIds: formInput.targetTeknisiIds.map(Number),
+        updatedByUserId: userId,
+        tipeJadwal: formInput.tipeJadwal,
+        hariRutin: formInput.tipeJadwal === 'MingguanRutin' ? parseInt(formInput.hariRutin) : null,
+        tanggalKhusus: formInput.tipeJadwal === 'Harian' && formInput.tanggalKhusus ? new Date(`${formInput.tanggalKhusus}T00:00:00`).toISOString() : null,
         catatan: formInput.catatan || null,
         isActive: true
       });
@@ -225,7 +318,13 @@ export default function MonthlySchedulePage({
 
   // Delete Schedule
   const handleDeleteSchedule = async (id, namaForm) => {
-    if (!window.confirm(`Hapus jadwal untuk "${namaForm}" dari periode ini?`)) return;
+    const confirmed = await confirm({
+      title: 'Hapus jadwal checklist?',
+      message: `Apakah Anda yakin ingin menghapus jadwal checklist "${namaForm}" dari periode ini?`,
+      confirmLabel: 'Ya, hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       await api.deleteSchedule(id);
@@ -243,6 +342,17 @@ export default function MonthlySchedulePage({
   const revisionCount = schedules.filter((s) => s.statusPenyelesaian === 'Revisi').length;
   const uncompletedCount = schedules.filter((s) => s.statusPenyelesaian === 'BelumDikerjakan' || s.statusPenyelesaian === 'Draft').length;
   const dueSoonOrOverdueCount = schedules.filter((s) => (s.isDueSoon || s.isOverdue) && s.statusPenyelesaian !== 'Selesai').length;
+
+  // Filter schedules based on schedule type and today flag
+  const displayedSchedules = schedules.filter((s) => {
+    if (filterTipeJadwal !== 'ALL') {
+      if (s.tipeJadwal !== filterTipeJadwal) return false;
+    }
+    if (filterHanyaHariIni && !s.isHariIni) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -309,12 +419,12 @@ export default function MonthlySchedulePage({
         )}
       </div>
 
-      {/* Filter Month/Year Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Filter Month/Year Bar & Schedule Type */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2 text-slate-700 font-black text-xs">
             <Filter className="w-4 h-4 text-pertamina-red" />
-            <span>Periode Jadwal:</span>
+            <span>Periode:</span>
           </div>
 
           <select
@@ -341,17 +451,66 @@ export default function MonthlySchedulePage({
             ))}
           </select>
 
-          {(selectedBulan !== currentMonth || selectedTahun !== currentYear) && (
+          {/* Filter Tipe Jadwal */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
             <button
-              onClick={() => {
-                setSelectedBulan(currentMonth);
-                setSelectedTahun(currentYear);
-              }}
-              className="px-2.5 py-1.5 bg-blue-50 text-pertamina-blue hover:bg-blue-100 rounded-xl text-xs font-bold transition-colors"
+              onClick={() => setFilterTipeJadwal('ALL')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                filterTipeJadwal === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              Kembali ke Bulan Ini
+              Semua
             </button>
-          )}
+            <button
+              onClick={() => setFilterTipeJadwal('MingguanRutin')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                filterTipeJadwal === 'MingguanRutin'
+                  ? 'bg-pertamina-blue text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Rutin Mingguan
+            </button>
+            <button
+              onClick={() => setFilterTipeJadwal('Harian')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                filterTipeJadwal === 'Harian'
+                  ? 'bg-pertamina-blue text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Harian
+            </button>
+            <button
+              onClick={() => setFilterTipeJadwal('Bulanan')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                filterTipeJadwal === 'Bulanan'
+                  ? 'bg-pertamina-blue text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bulanan
+            </button>
+          </div>
+
+          {/* Toggle Khusus Hari Ini */}
+          <button
+            onClick={() => setFilterHanyaHariIni(!filterHanyaHariIni)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+              filterHanyaHariIni
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+            }`}
+            title="Tampilkan hanya formulir yang harus diisi hari ini"
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Target Hari Ini</span>
+            {schedules.filter((s) => s.isHariIni && s.statusPenyelesaian !== 'Selesai').length > 0 && (
+              <span className="w-2 h-2 rounded-full bg-red-600 animate-ping" />
+            )}
+          </button>
         </div>
 
         <button
@@ -442,7 +601,7 @@ export default function MonthlySchedulePage({
             </p>
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-            {schedules.length} Jadwal
+            {displayedSchedules.length} Jadwal
           </span>
         </div>
 
@@ -451,12 +610,14 @@ export default function MonthlySchedulePage({
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-slate-400" />
             Memuat daftar jadwal checklist...
           </div>
-        ) : schedules.length === 0 ? (
+        ) : displayedSchedules.length === 0 ? (
           <div className="p-12 text-center text-slate-400 bg-slate-50/50">
             <CalendarDays className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h4 className="font-extrabold text-slate-700 text-sm">Belum Ada Jadwal di Bulan Ini</h4>
+            <h4 className="font-extrabold text-slate-700 text-sm">Tidak Ada Jadwal yang Cocok</h4>
             <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
-              {role === 'Teknisi'
+              {filterHanyaHariIni
+                ? 'Tidak ada target checklist yang jatuh tempo atau harus dikerjakan hari ini.'
+                : role === 'Teknisi'
                 ? 'Pengawas kilang belum menetapkan jadwal checklist untuk periode ini.'
                 : 'Klik tombol di bawah untuk membuat jadwal otomatis seluruh form aktif dengan 1-klik.'}
             </p>
@@ -485,7 +646,7 @@ export default function MonthlySchedulePage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {schedules.map((item) => {
+                {displayedSchedules.map((item) => {
                   const deadlineDate = new Date(item.deadline);
                   const isDone = item.statusPenyelesaian === 'Selesai';
                   const isWaiting = item.statusPenyelesaian === 'MenungguVerifikasi';
@@ -498,6 +659,12 @@ export default function MonthlySchedulePage({
                     deadlineBadge = (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <CheckCircle2 className="w-3 h-3" /> Tuntas
+                      </span>
+                    );
+                  } else if (item.isHariIni) {
+                    deadlineBadge = (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
+                        <Clock className="w-3 h-3 text-amber-700" /> Deadline Hari Ini!
                       </span>
                     );
                   } else if (item.isOverdue) {
@@ -558,11 +725,30 @@ export default function MonthlySchedulePage({
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                       {/* Nama Form */}
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900 flex items-center gap-2">
+                        <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                           <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
                             {formatFormCode(item.formId)}
                           </span>
                           <span className="text-xs font-black">{item.namaForm}</span>
+
+                          {/* Badge Tipe Jadwal */}
+                          {item.tipeJadwal === 'MingguanRutin' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                              <RefreshCw className="w-2.5 h-2.5 text-blue-600" />
+                              Rutin Setiap {item.hariRutinLabel || 'Rabu'}
+                            </span>
+                          )}
+                          {item.tipeJadwal === 'Harian' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                              <Calendar className="w-2.5 h-2.5 text-purple-600" />
+                              Harian
+                            </span>
+                          )}
+                          {item.isHariIni && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 animate-pulse">
+                              ★ HARI INI
+                            </span>
+                          )}
                         </div>
                         {item.catatan && (
                           <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1 italic">
@@ -580,13 +766,20 @@ export default function MonthlySchedulePage({
                       <td className="py-3.5 px-4 font-medium text-slate-800">
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>
-                            {deadlineDate.toLocaleDateString('id-ID', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric'
-                            })}
-                          </span>
+                          <div>
+                            <span className={item.isHariIni ? 'font-black text-pertamina-red' : ''}>
+                              {deadlineDate.toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric'
+                              })}
+                            </span>
+                            {item.tipeJadwal === 'MingguanRutin' && (
+                              <div className="text-[10px] text-slate-400 font-semibold">
+                                Jatuh tempo tiap {item.hariRutinLabel} 23:59
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -761,9 +954,124 @@ export default function MonthlySchedulePage({
             </select>
           </div>
 
+          {/* Tipe Jadwal */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <label className="block text-xs font-bold text-slate-700 mb-2">
+              Jenis Frekuensi Jadwal <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <label
+                className={`p-2 rounded-lg border text-center cursor-pointer transition-all ${
+                  formInput.tipeJadwal === 'Bulanan'
+                    ? 'bg-pertamina-blue text-white font-bold border-pertamina-blue shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 font-medium'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tipeJadwal"
+                  value="Bulanan"
+                  checked={formInput.tipeJadwal === 'Bulanan'}
+                  onChange={() => setFormInput({ ...formInput, tipeJadwal: 'Bulanan' })}
+                  className="hidden"
+                />
+                <span className="text-xs">Bulanan</span>
+              </label>
+
+              <label
+                className={`p-2 rounded-lg border text-center cursor-pointer transition-all ${
+                  formInput.tipeJadwal === 'MingguanRutin'
+                    ? 'bg-pertamina-blue text-white font-bold border-pertamina-blue shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 font-medium'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tipeJadwal"
+                  value="MingguanRutin"
+                  checked={formInput.tipeJadwal === 'MingguanRutin'}
+                  onChange={() => setFormInput({ ...formInput, tipeJadwal: 'MingguanRutin' })}
+                  className="hidden"
+                />
+                <span className="text-xs">Rutin Mingguan</span>
+              </label>
+
+              <label
+                className={`p-2 rounded-lg border text-center cursor-pointer transition-all ${
+                  formInput.tipeJadwal === 'Harian'
+                    ? 'bg-pertamina-blue text-white font-bold border-pertamina-blue shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 font-medium'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tipeJadwal"
+                  value="Harian"
+                  checked={formInput.tipeJadwal === 'Harian'}
+                  onChange={() => setFormInput({ ...formInput, tipeJadwal: 'Harian' })}
+                  className="hidden"
+                />
+                <span className="text-xs">Harian</span>
+              </label>
+            </div>
+            <p className="text-[10px] text-slate-500 mt-2">
+              {formInput.tipeJadwal === 'MingguanRutin' &&
+                'Jadwal akan berulang otomatis pada hari yang ditentukan setiap minggunya (contoh: setiap hari Rabu). Deadline pengerjaan jatuh tempo pada hari tersebut pukul 23:59.'}
+              {formInput.tipeJadwal === 'Harian' &&
+                'Jadwal checklist khusus untuk tanggal tertentu dan deadlinenya di hari yang sama.'}
+              {formInput.tipeJadwal === 'Bulanan' &&
+                'Jadwal checklist standar operasional kilang untuk target periode satu bulan.'}
+            </p>
+          </div>
+
+          {/* Jika Rutin Mingguan: Pilih Hari Rutin */}
+          {formInput.tipeJadwal === 'MingguanRutin' && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
+              <label className="block text-xs font-bold text-blue-900">
+                Pilih Hari Rutin Pemeriksaan <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={formInput.hariRutin}
+                onChange={(e) => setFormInput({ ...formInput, hariRutin: parseInt(e.target.value) })}
+                className="w-full px-3 py-2 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
+              >
+                <option value={1}>Setiap Hari Senin</option>
+                <option value={2}>Setiap Hari Selasa</option>
+                <option value={3}>Setiap Hari Rabu (Rutin Mingguan)</option>
+                <option value={4}>Setiap Hari Kamis</option>
+                <option value={5}>Setiap Hari Jumat</option>
+                <option value={6}>Setiap Hari Sabtu</option>
+                <option value={0}>Setiap Hari Minggu</option>
+              </select>
+              <div className="text-[11px] text-blue-700 font-medium">
+                Setiap siklus mingguan, teknisi wajib mengisi checklist pada hari ini dan deadline juga pada hari yang sama.
+              </div>
+            </div>
+          )}
+
+          {/* Jika Harian: Pilih Tanggal Khusus */}
+          {formInput.tipeJadwal === 'Harian' && (
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl space-y-2">
+              <label className="block text-xs font-bold text-purple-900">
+                Tanggal Jadwal Harian <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                value={formInput.tanggalKhusus}
+                onChange={(e) => setFormInput({ ...formInput, tanggalKhusus: e.target.value, deadline: e.target.value })}
+                className="w-full px-3 py-2 bg-white border border-purple-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
+                required
+              />
+              <div className="text-[11px] text-purple-700 font-medium">
+                Deadlinenya diatur otomatis berakhir pada pukul 23:59:59 di tanggal tersebut.
+              </div>
+            </div>
+          )}
+
+          {/* Field Bulan & Tahun untuk pengelompokan arsip */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Bulan</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Bulan Periode</label>
               <select
                 value={formInput.bulan}
                 onChange={(e) => setFormInput({ ...formInput, bulan: e.target.value })}
@@ -777,7 +1085,7 @@ export default function MonthlySchedulePage({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Tahun</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Tahun Periode</label>
               <input
                 type="number"
                 value={formInput.tahun}
@@ -788,50 +1096,59 @@ export default function MonthlySchedulePage({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Batas Tanggal Deadline <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="date"
-              value={formInput.deadline}
-              onChange={(e) => setFormInput({ ...formInput, deadline: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
-              required
-            />
-          </div>
+          {/* Batas Tanggal Deadline (Hanya untuk Bulanan) */}
+          {formInput.tipeJadwal === 'Bulanan' && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Batas Tanggal Deadline <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                value={formInput.deadline}
+                onChange={(e) => setFormInput({ ...formInput, deadline: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
+                required
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Bagian Teknisi (Opsional)</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Spesialisasi Penugasan</label>
               <select
                 value={formInput.bagianTeknisi}
-                onChange={(e) => setFormInput({ ...formInput, bagianTeknisi: e.target.value })}
+                onChange={(e) => handleSpecialtyChange(e.target.value)}
+                disabled={role === 'Pekerja'}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
               >
-                <option value="">Semua Bagian</option>
-                {BAGIAN_TEKNISI_OPTIONS.map((b) => (
+                {role !== 'Pekerja' && <option value="">Semua Spesialisasi</option>}
+                {specialties.map((b) => (
                   <option key={b} value={b}>
                     {b}
                   </option>
                 ))}
               </select>
+              {role === 'Pekerja' && !workerSpecialty && (
+                <p className="text-[11px] text-red-600 mt-1">Spesialisasi akun Anda belum ditetapkan Admin.</p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Target Teknisi Khusus (Opsional)</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Grup Teknisi</label>
               <select
-                value={formInput.targetTeknisiId}
-                onChange={(e) => setFormInput({ ...formInput, targetTeknisiId: e.target.value })}
+                multiple
+                size={4}
+                value={formInput.targetTeknisiIds}
+                onChange={handleTechnicianGroupChange}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
               >
-                <option value="">Tidak Ditentukan (Semua)</option>
-                {technicianUsers.map((tech) => (
+                {availableTechnicians.map((tech) => (
                   <option key={tech.id} value={tech.id}>
-                    {tech.namaLengkap} ({tech.username})
+                    {tech.namaLengkap} ({tech.bagianTeknisi})
                   </option>
                 ))}
               </select>
+              <p className="text-[10px] text-slate-500 mt-1">Pilih satu atau beberapa Teknisi dari spesialisasi yang sama. Kosongkan untuk seluruh grup spesialisasi.</p>
             </div>
           </div>
 
@@ -881,50 +1198,91 @@ export default function MonthlySchedulePage({
             </div>
           </div>
 
+          {/* Tipe Jadwal */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Batas Tanggal Deadline Baru <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="date"
-              value={formInput.deadline}
-              onChange={(e) => setFormInput({ ...formInput, deadline: e.target.value })}
+            <label className="block text-xs font-bold text-slate-700 mb-1">Tipe Frekuensi Jadwal</label>
+            <select
+              value={formInput.tipeJadwal}
+              onChange={(e) => setFormInput({ ...formInput, tipeJadwal: e.target.value })}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
-              required
-            />
+            >
+              <option value="Bulanan">Bulanan</option>
+              <option value="MingguanRutin">Rutin Mingguan (misal Setiap Hari Rabu)</option>
+              <option value="Harian">Harian</option>
+            </select>
           </div>
+
+          {formInput.tipeJadwal === 'MingguanRutin' && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Hari Rutin Pemeriksaan</label>
+              <select
+                value={formInput.hariRutin}
+                onChange={(e) => setFormInput({ ...formInput, hariRutin: parseInt(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
+              >
+                <option value={1}>Setiap Hari Senin</option>
+                <option value={2}>Setiap Hari Selasa</option>
+                <option value={3}>Setiap Hari Rabu</option>
+                <option value={4}>Setiap Hari Kamis</option>
+                <option value={5}>Setiap Hari Jumat</option>
+                <option value={6}>Setiap Hari Sabtu</option>
+                <option value={0}>Setiap Hari Minggu</option>
+              </select>
+            </div>
+          )}
+
+          {formInput.tipeJadwal !== 'MingguanRutin' && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Batas Tanggal Deadline Baru <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                value={formInput.deadline}
+                onChange={(e) => setFormInput({ ...formInput, deadline: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
+                required
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Bagian Teknisi</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Spesialisasi Penugasan</label>
               <select
                 value={formInput.bagianTeknisi}
-                onChange={(e) => setFormInput({ ...formInput, bagianTeknisi: e.target.value })}
+                onChange={(e) => handleSpecialtyChange(e.target.value)}
+                disabled={role === 'Pekerja'}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
               >
-                <option value="">Semua Bagian</option>
-                {BAGIAN_TEKNISI_OPTIONS.map((b) => (
+                {role !== 'Pekerja' && <option value="">Semua Spesialisasi</option>}
+                {specialties.map((b) => (
                   <option key={b} value={b}>
                     {b}
                   </option>
                 ))}
               </select>
+              {role === 'Pekerja' && !workerSpecialty && (
+                <p className="text-[11px] text-red-600 mt-1">Spesialisasi akun Anda belum ditetapkan Admin.</p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Target Teknisi Khusus</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Grup Teknisi</label>
               <select
-                value={formInput.targetTeknisiId}
-                onChange={(e) => setFormInput({ ...formInput, targetTeknisiId: e.target.value })}
+                multiple
+                size={4}
+                value={formInput.targetTeknisiIds}
+                onChange={handleTechnicianGroupChange}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pertamina-blue"
               >
-                <option value="">Tidak Ditentukan (Semua)</option>
-                {technicianUsers.map((tech) => (
+                {availableTechnicians.map((tech) => (
                   <option key={tech.id} value={tech.id}>
-                    {tech.namaLengkap} ({tech.username})
+                    {tech.namaLengkap} ({tech.bagianTeknisi})
                   </option>
                 ))}
               </select>
+              <p className="text-[10px] text-slate-500 mt-1">Pilih satu atau beberapa Teknisi dari spesialisasi yang sama. Kosongkan untuk seluruh grup spesialisasi.</p>
             </div>
           </div>
 

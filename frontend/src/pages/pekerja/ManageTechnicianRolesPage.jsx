@@ -1,79 +1,90 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
+import { useConfirm } from '../../context/ConfirmDialogContext';
+import { useAuth } from '../../context/AuthContext';
 import {
-  Wrench,
   UserCheck,
   Search,
-  Layers,
   Info,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
   FileCheck,
-  Sparkles,
-  ArrowRight
+  Users,
+  Shield,
+  Clock,
+  Zap,
 } from 'lucide-react';
-import { BAGIAN_TEKNISI_OPTIONS, BAGIAN_TEKNISI_META } from '../../utils/constants';
 
 export default function ManageTechnicianRolesPage() {
+  const confirm = useConfirm();
+  const { user } = useAuth();
+  const userId = user?.Id || user?.id;
+  const userSpecialty = (user?.BagianTeknisi || user?.bagianTeknisi || '').trim();
   const [technicians, setTechnicians] = useState([]);
   const [allForms, setAllForms] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filter
+  // Search
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterBagian, setFilterBagian] = useState('ALL');
 
   // Modal assign role
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTech, setSelectedTech] = useState(null);
-  const [targetBagian, setTargetBagian] = useState(BAGIAN_TEKNISI_OPTIONS[0]);
+  const [targetBagian, setTargetBagian] = useState('');
   const [updating, setUpdating] = useState(false);
+  const visibleSpecialties = userSpecialty ? [userSpecialty] : [];
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async () => {
     try {
-      const [usersData, formsData] = await Promise.all([
-        api.getUsers(),
+      const [techniciansData, formsData] = await Promise.all([
+        api.getAssignableTechnicians(userId, userSpecialty),
         api.getForms(true),
       ]);
-      // Filter only Teknisi
-      const techOnly = usersData.filter((u) => u.role === 'Teknisi');
-      setTechnicians(techOnly);
+      setTechnicians(
+        (techniciansData || []).filter((technician) => technician.bagianTeknisi === userSpecialty)
+      );
       setAllForms(formsData);
+      setTargetBagian(userSpecialty);
     } catch (err) {
-      alert('Gagal memuat data personil teknisi');
+      alert(err.message || 'Gagal memuat data personil teknisi');
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId, userSpecialty]);
 
-  const handleOpenAssignModal = (tech) => {
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleOpenAssignModal = async (tech) => {
+    const confirmed = await confirm({
+      title: 'Konfirmasi penugasan teknisi',
+      message: `Tetapkan ${tech.namaLengkap} pada spesialisasi ${userSpecialty}?`,
+      confirmLabel: 'Ya, lanjutkan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setSelectedTech(tech);
-    setTargetBagian(tech.bagianTeknisi || BAGIAN_TEKNISI_OPTIONS[0]);
+    setTargetBagian(userSpecialty);
     setIsModalOpen(true);
   };
 
   const handleSaveRole = async (e) => {
     e.preventDefault();
     if (!selectedTech) return;
+    if (!targetBagian) return alert('Pilih spesialisasi Teknisi terlebih dahulu');
 
     setUpdating(true);
     try {
       await api.assignTechnicianRole(selectedTech.id, {
         bagianTeknisi: targetBagian,
+        assignedByUserId: userId,
       });
-
       alert(
-        `Role personil '${selectedTech.namaLengkap}' berhasil diperbarui menjadi '${targetBagian}'!`
+        `Role personil '${selectedTech.namaLengkap}' berhasil ditetapkan pada spesialisasi '${targetBagian}'!`
       );
       setIsModalOpen(false);
-      loadData();
+      await loadData();
     } catch (err) {
       alert(err.message || 'Gagal mengubah role bagian teknisi');
     } finally {
@@ -87,223 +98,329 @@ export default function ManageTechnicianRolesPage() {
       t.username?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (t.bagianTeknisi && t.bagianTeknisi.toLowerCase().includes(searchTerm.toLowerCase()));
 
-    const matchBagian =
-      filterBagian === 'ALL' ||
-      (filterBagian === 'NONE' && !t.bagianTeknisi) ||
-      t.bagianTeknisi === filterBagian;
-
-    return matchSearch && matchBagian;
+    return matchSearch;
   });
 
-  // Calculate counts per bagian
-  const countsPerBagian = BAGIAN_TEKNISI_OPTIONS.reduce((acc, curr) => {
-    acc[curr] = technicians.filter((t) => t.bagianTeknisi === curr).length;
-    return acc;
-  }, {});
+  // Color palette for specialties
+  const tagColors = [
+    { bg: '#eff6ff', border: '#93c5fd', text: '#1d4ed8', glow: 'rgba(59,130,246,0.15)' },
+    { bg: '#f0fdf4', border: '#86efac', text: '#15803d', glow: 'rgba(34,197,94,0.15)' },
+    { bg: '#fdf4ff', border: '#d8b4fe', text: '#7e22ce', glow: 'rgba(168,85,247,0.15)' },
+    { bg: '#fff7ed', border: '#fdba74', text: '#c2410c', glow: 'rgba(249,115,22,0.15)' },
+    { bg: '#f0fdfa', border: '#5eead4', text: '#0f766e', glow: 'rgba(20,184,166,0.15)' },
+    { bg: '#fefce8', border: '#fcd34d', text: '#92400e', glow: 'rgba(234,179,8,0.15)' },
+    { bg: '#fff1f2', border: '#fda4af', text: '#be123c', glow: 'rgba(244,63,94,0.15)' },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner Header */}
-      <div className="bg-pertamina-blue p-6 rounded-2xl border border-pertamina-blue-dark border-l-4 border-l-pertamina-red flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md shadow-pertamina-blue/20">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-pertamina-red text-white">
-              RU VI BALONGAN
-            </span>
-            <span className="text-xs text-blue-100 font-bold uppercase tracking-wider">
-              Pekerja Penilai & Koordinator Operasi
-            </span>
-          </div>
-          <h2 className="text-2xl font-black tracking-tight text-white">
-            Penugasan & Pembagian Role Teknisi Lapangan
-          </h2>
-          <p className="text-xs text-blue-100 mt-1 max-w-2xl">
-            Sebagai Pekerja Penilai, Anda dapat memberikan dan menyesuaikan divisi teknisi ke dalam 8 bidang spesialisasi kilang (<em>Proses, Mekanikal, Instrumen & Kontrol, Elektrikal, Inspeksi, Laboratorium, HSSE, Utility</em>).
-          </p>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-        <div className="bg-white/10 p-3.5 rounded-xl border border-white/20 text-white text-xs shrink-0 flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-pertamina-red text-white shadow-sm">
-            <Wrench className="w-5 h-5" />
-          </div>
+      {/* ── Hero Header ── */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #001e4d 0%, #002C6C 50%, #003580 100%)',
+          borderRadius: '20px',
+          padding: '28px 28px',
+          position: 'relative',
+          overflow: 'hidden',
+          boxShadow: '0 8px 32px rgba(0,44,108,0.35)',
+        }}
+      >
+        {/* Background decorative circles */}
+        <div style={{
+          position: 'absolute', top: '-40px', right: '-40px',
+          width: '200px', height: '200px', borderRadius: '50%',
+          background: 'rgba(255,255,255,0.03)', pointerEvents: 'none',
+        }} />
+        <div style={{
+          position: 'absolute', bottom: '-60px', left: '30%',
+          width: '160px', height: '160px', borderRadius: '50%',
+          background: 'rgba(237,27,45,0.08)', pointerEvents: 'none',
+        }} />
+
+        {/* Accent stripe */}
+        <div style={{
+          position: 'absolute', left: 0, top: 0, bottom: 0,
+          width: '4px',
+          background: 'linear-gradient(180deg, #ED1B2D 0%, #FFC72C 100%)',
+          borderRadius: '20px 0 0 20px',
+        }} />
+
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
           <div>
-            <div className="text-[11px] text-white/80 font-bold uppercase">Total Teknisi</div>
-            <div className="text-xl font-black">{technicians.length} Personil</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+              <span style={{
+                padding: '3px 10px',
+                borderRadius: '20px',
+                background: '#ED1B2D',
+                color: 'white',
+                fontSize: '10px',
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+              }}>
+                RU VI BALONGAN
+              </span>
+              <span style={{
+                fontSize: '11px',
+                color: 'rgba(255,255,255,0.65)',
+                fontWeight: 600,
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+              }}>
+                Pekerja Penilai & Koordinator Operasi
+              </span>
+            </div>
+            <h2 style={{
+              fontSize: '22px',
+              fontWeight: 900,
+              color: 'white',
+              margin: 0,
+              letterSpacing: '-0.02em',
+              lineHeight: 1.2,
+            }}>
+              Penugasan & Pembagian Role Teknisi
+            </h2>
+            <p style={{
+              fontSize: '12px',
+              color: 'rgba(255,255,255,0.6)',
+              marginTop: '8px',
+              marginBottom: 0,
+              maxWidth: '520px',
+              lineHeight: 1.6,
+            }}>
+              Kelola penugasan teknisi pada spesialisasi {userSpecialty || 'Anda'}. Daftar hanya menampilkan teknisi aktif yang sesuai dengan spesialisasi Anda.
+            </p>
+          </div>
+
+          {/* Stats pills */}
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{
+              background: 'rgba(255,255,255,0.08)',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid rgba(255,255,255,0.15)',
+              borderRadius: '14px',
+              padding: '12px 18px',
+              textAlign: 'center',
+              minWidth: '90px',
+            }}>
+              <div style={{ fontSize: '24px', fontWeight: 900, color: 'white', lineHeight: 1 }}>
+                {technicians.length}
+              </div>
+              <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.6)', fontWeight: 700, marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Sesuai Spesialisasi
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Info Notice */}
-      <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200 text-xs text-slate-800 flex items-start sm:items-center gap-3 shadow-sm">
-        <Info className="w-5 h-5 text-pertamina-blue shrink-0 mt-0.5 sm:mt-0" />
-        <div className="leading-relaxed">
-          <strong>Hak Kelola Pekerja:</strong> Pekerja dapat membagi dan memperbarui spesialisasi teknisi lapangan sesuai alur rotasi operasional. Batasan form checklist tertentu dikonfigurasi oleh <strong>Admin Kilang</strong>.
+      {/* ── Info Notice ── */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '12px',
+          padding: '14px 18px',
+          borderRadius: '14px',
+          background: 'linear-gradient(135deg, #eff6ff, #f0f4ff)',
+          border: '1px solid #bfdbfe',
+          boxShadow: '0 1px 4px rgba(0,44,108,0.06)',
+        }}
+      >
+        <div style={{
+          width: '32px', height: '32px', borderRadius: '8px',
+          background: 'linear-gradient(135deg, #002C6C, #1a4a9e)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0,
+          boxShadow: '0 3px 10px rgba(0,44,108,0.25)',
+        }}>
+          <Info style={{ width: '15px', height: '15px', color: 'white' }} />
+        </div>
+        <div style={{ fontSize: '12px', color: '#1e3a5f', lineHeight: 1.6 }}>
+          <strong style={{ color: '#002C6C' }}>Batas penugasan:</strong> Anda hanya dapat melihat dan menetapkan role teknisi pada spesialisasi <strong>{userSpecialty || 'yang ditetapkan untuk akun Anda'}</strong>. Pengelolaan daftar spesialisasi dilakukan oleh Admin.
         </div>
       </div>
 
-      {/* Bagian distribution pills / summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-        {BAGIAN_TEKNISI_OPTIONS.map((opt) => {
-          const count = countsPerBagian[opt] || 0;
-          const meta = BAGIAN_TEKNISI_META[opt];
-          const isSelected = filterBagian === opt;
-          return (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => setFilterBagian(isSelected ? 'ALL' : opt)}
-              className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
-                isSelected
-                  ? 'bg-pertamina-blue text-white border-pertamina-blue shadow-sm'
-                  : 'bg-white border-slate-200 hover:border-pertamina-blue hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isSelected ? 'bg-pertamina-yellow' : meta?.dotColor || 'bg-slate-400'
-                  }`}
-                />
-                <span
-                  className={`text-xs font-black ${
-                    isSelected ? 'text-white' : 'text-slate-800'
-                  }`}
-                >
-                  {count}
-                </span>
-              </div>
-              <div
-                className={`text-[10px] font-bold mt-2 leading-tight line-clamp-1 ${
-                  isSelected ? 'text-blue-100' : 'text-slate-600'
-                }`}
-                title={opt}
-              >
-                {opt}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search Bar & Filter */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-500">Filter:</span>
-          <select
-            value={filterBagian}
-            onChange={(e) => setFilterBagian(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-pertamina-blue"
-          >
-            <option value="ALL">Semua Bagian ({technicians.length})</option>
-            {BAGIAN_TEKNISI_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt} ({countsPerBagian[opt] || 0})
-              </option>
-            ))}
-            <option value="NONE">
-              Belum Ditugaskan ({technicians.filter((t) => !t.bagianTeknisi).length})
-            </option>
-          </select>
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* ── Search & Filter Bar ── */}
+      <div
+        style={{
+          background: 'white',
+          borderRadius: '16px',
+          border: '1px solid #e2e8f0',
+          padding: '14px 18px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
+        }}
+      >
+        <div style={{ position: 'relative', flex: '0 1 300px', minWidth: '200px' }}>
+          <Search style={{
+            position: 'absolute', left: '12px', top: '50%',
+            transform: 'translateY(-50%)', width: '14px', height: '14px',
+            color: '#94a3b8',
+          }} />
           <input
             type="text"
             placeholder="Cari nama atau username teknisi..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pertamina-blue focus:bg-white transition-all placeholder:text-slate-400"
+            style={{
+              width: '100%',
+              paddingLeft: '36px',
+              paddingRight: '12px',
+              paddingTop: '8px',
+              paddingBottom: '8px',
+              fontSize: '12px',
+              background: '#f8fafc',
+              border: '1.5px solid #e2e8f0',
+              borderRadius: '10px',
+              outline: 'none',
+              color: '#1e293b',
+              fontFamily: 'inherit',
+              transition: 'all 0.2s',
+              boxSizing: 'border-box',
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#002C6C';
+              e.target.style.background = 'white';
+              e.target.style.boxShadow = '0 0 0 3px rgba(0,44,108,0.08)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#e2e8f0';
+              e.target.style.background = '#f8fafc';
+              e.target.style.boxShadow = 'none';
+            }}
           />
         </div>
+
+        {searchTerm && (
+          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+            {filteredTechs.length} hasil ditemukan
+          </div>
+        )}
       </div>
 
-      {/* Technician Table */}
+      {/* ── Technician Table ── */}
       {loading ? (
-        <div className="py-16 text-center">
-          <div className="w-10 h-10 border-4 border-pertamina-blue border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-xs font-bold text-slate-600">Memuat daftar teknisi...</p>
+        <div style={{ padding: '64px 0', textAlign: 'center' }}>
+          <div style={{
+            width: '44px', height: '44px',
+            border: '3px solid #002C6C',
+            borderTopColor: 'transparent',
+            borderRadius: '50%',
+            animation: 'spin 0.8s linear infinite',
+            margin: '0 auto 12px',
+          }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          <p style={{ fontSize: '13px', fontWeight: 700, color: '#64748b', margin: 0 }}>
+            Memuat daftar teknisi...
+          </p>
         </div>
       ) : filteredTechs.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-500 text-sm shadow-sm">
-          {searchTerm || filterBagian !== 'ALL'
-            ? 'Tidak ada teknisi yang sesuai dengan filter pencarian.'
-            : 'Belum ada akun teknisi terdaftar dalam sistem.'}
+        <div style={{
+          background: 'white',
+          borderRadius: '20px',
+          padding: '56px',
+          textAlign: 'center',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
+        }}>
+          <Users style={{ width: '40px', height: '40px', color: '#cbd5e1', margin: '0 auto 12px' }} />
+          <p style={{ fontSize: '14px', color: '#64748b', fontWeight: 600, margin: 0 }}>
+            {searchTerm
+              ? 'Tidak ada teknisi yang sesuai dengan filter.'
+              : `Belum ada teknisi aktif pada spesialisasi ${userSpecialty || 'Anda'}.`}
+          </p>
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-2 border-t-pertamina-blue overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+              <thead className="bg-slate-50/80 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="py-3.5 px-4">ID</th>
-                  <th className="py-3.5 px-4">Nama Teknisi</th>
-                  <th className="py-3.5 px-4">Username Login</th>
-                  <th className="py-3.5 px-4">Role Bagian Saat Ini</th>
-                  <th className="py-3.5 px-4">Akses Form Lapangan</th>
-                  <th className="py-3.5 px-4">Status Akun</th>
-                  <th className="py-3.5 px-4 text-right">Aksi Pekerja</th>
+                  <th className="py-3 px-4">ID</th>
+                  <th className="py-3 px-4">Nama Teknisi</th>
+                  <th className="py-3 px-4">Username Login</th>
+                  <th className="py-3 px-4">Spesialisasi Saat Ini</th>
+                  <th className="py-3 px-4">Form Spesialisasi</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTechs.map((t) => {
-                  const meta = BAGIAN_TEKNISI_META[t.bagianTeknisi];
-                  const hasCustomForms = !!t.allowedFormIds;
-                  const allowedCount = t.allowedFormIds
-                    ? t.allowedFormIds.split(/[,;\s]+/).filter(Boolean).length
-                    : allForms.length;
+                  const availableFormCount = allForms.filter(
+                    (form) => !form.bagianTeknisi || form.bagianTeknisi === t.bagianTeknisi
+                  ).length;
+
+                  const colorIdx = visibleSpecialties.indexOf(t.bagianTeknisi);
+                  const c = colorIdx >= 0 ? tagColors[colorIdx % tagColors.length] : null;
 
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-400">#{t.id}</td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{t.namaLengkap}</div>
+                      {/* ID */}
+                      <td className="py-3.5 px-4 font-mono font-bold text-pertamina-blue">
+                        #{t.id}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-600">@{t.username}</td>
+
+                      {/* Nama */}
                       <td className="py-3.5 px-4">
-                        {t.bagianTeknisi ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${
-                              meta?.color || 'bg-slate-100 text-slate-700 border-slate-200'
-                            }`}
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-black text-white text-xs"
+                            style={{ background: 'linear-gradient(135deg, #002C6C, #1a4a9e)' }}
                           >
-                            <span className={`w-2 h-2 rounded-full ${meta?.dotColor || 'bg-slate-500'}`} />
+                            {t.namaLengkap?.charAt(0)?.toUpperCase() || '?'}
+                          </div>
+                          <span className="font-bold text-slate-900">{t.namaLengkap}</span>
+                        </div>
+                      </td>
+
+                      {/* Username */}
+                      <td className="py-3.5 px-4 font-mono text-slate-600">
+                        @{t.username}
+                      </td>
+
+                      {/* Role Bagian */}
+                      <td className="py-3.5 px-4">
+                        {t.bagianTeknisi && c ? (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border"
+                            style={{ background: c.bg, borderColor: c.border, color: c.text }}
+                          >
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ background: c.text }}
+                            />
                             {t.bagianTeknisi}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-3 h-3" />
                             Belum Ditugaskan
                           </span>
                         )}
                       </td>
+
+                      {/* Form Count */}
                       <td className="py-3.5 px-4">
-                        {hasCustomForms ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-pertamina-blue border border-blue-200">
-                            <FileCheck className="w-3 h-3 text-pertamina-blue" />
-                            {allowedCount} Form Khusus
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Semua Form
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                          <FileCheck className="w-3 h-3 text-pertamina-green" />
+                          {availableFormCount} Form
+                        </span>
                       </td>
-                      <td className="py-3.5 px-4">
-                        {t.isActive ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-pertamina-blue">
-                            <UserCheck className="w-3 h-3" /> Aktif
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-bold text-slate-400">Non-Aktif</span>
-                        )}
-                      </td>
+
+                      {/* Action */}
                       <td className="py-3.5 px-4 text-right">
                         <button
                           onClick={() => handleOpenAssignModal(t)}
-                          className="bg-pertamina-blue hover:bg-pertamina-blue-dark text-white font-extrabold px-3 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition-all"
+                          className="bg-pertamina-blue hover:bg-pertamina-blue-dark text-white font-bold px-3 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 transition-colors shadow-sm"
                         >
-                          <Wrench className="w-3.5 h-3.5 text-pertamina-yellow" />
-                          <span>Beri Role Bagian</span>
+                          <Zap className="w-3.5 h-3.5" />
+                          Beri Role Bagian
                         </button>
                       </td>
                     </tr>
@@ -312,87 +429,213 @@ export default function ManageTechnicianRolesPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Table footer count */}
+          <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end gap-1.5">
+            <Users className="w-3 h-3 text-slate-400" />
+            <span className="text-[11px] text-slate-500 font-semibold">
+              Menampilkan {filteredTechs.length} dari {technicians.length} teknisi
+            </span>
+          </div>
         </div>
       )}
 
-      {/* Modal Beri Role ke Teknisi */}
+      {/* ── Modal Assign Role ── */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={`Beri Role Spesialisasi: ${selectedTech?.namaLengkap || ''}`}
+        title={`Penugasan Role Teknisi: ${selectedTech?.namaLengkap || ''}`}
         maxWidth="max-w-lg"
       >
-        <form onSubmit={handleSaveRole} className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-            <div>
-              <div className="text-xs text-slate-400 font-bold uppercase">Personil Teknisi</div>
-              <div className="text-sm font-extrabold text-slate-900">{selectedTech?.namaLengkap}</div>
-              <div className="text-xs text-slate-500 font-mono">@{selectedTech?.username}</div>
+        <form onSubmit={handleSaveRole} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Tech info card */}
+          <div
+            style={{
+              padding: '16px',
+              borderRadius: '14px',
+              background: 'linear-gradient(135deg, #f8faff, #eff6ff)',
+              border: '1.5px solid #bfdbfe',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '44px', height: '44px', borderRadius: '50%',
+                background: 'linear-gradient(135deg, #002C6C, #1a4a9e)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(0,44,108,0.3)',
+                flexShrink: 0,
+              }}>
+                <span style={{ fontSize: '17px', fontWeight: 900, color: 'white' }}>
+                  {selectedTech?.namaLengkap?.charAt(0)?.toUpperCase() || '?'}
+                </span>
+              </div>
+              <div>
+                <div style={{ fontSize: '9px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                  Personil Teknisi
+                </div>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
+                  {selectedTech?.namaLengkap}
+                </div>
+                <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#475569' }}>
+                  @{selectedTech?.username}
+                </div>
+              </div>
             </div>
-            <div className="text-right">
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Bagian Saat Ini</div>
-              <div className="text-xs font-bold text-pertamina-blue">
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              <div style={{ fontSize: '9px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                Spesialisasi Saat Ini
+              </div>
+              <div style={{
+                marginTop: '4px',
+                display: 'inline-flex', alignItems: 'center', gap: '5px',
+                padding: '4px 10px',
+                borderRadius: '8px',
+                background: selectedTech?.bagianTeknisi ? '#eff6ff' : '#fef3c7',
+                border: `1.5px solid ${selectedTech?.bagianTeknisi ? '#bfdbfe' : '#fcd34d'}`,
+                fontSize: '11px', fontWeight: 700,
+                color: selectedTech?.bagianTeknisi ? '#1d4ed8' : '#92400e',
+              }}>
                 {selectedTech?.bagianTeknisi || 'Belum Ditugaskan'}
               </div>
             </div>
           </div>
 
+          {/* Role selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">
-              Pilih Role Bagian Spesialisasi Baru:
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '10px' }}>
+              Spesialisasi yang ditugaskan:
             </label>
-            <div className="space-y-2">
-              {BAGIAN_TEKNISI_OPTIONS.map((opt) => {
-                const meta = BAGIAN_TEKNISI_META[opt];
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {visibleSpecialties.map((opt, idx) => {
                 const isChecked = targetBagian === opt;
+                const c = tagColors[idx % tagColors.length];
 
                 return (
                   <label
                     key={opt}
                     onClick={() => setTargetBagian(opt)}
-                    className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition-all ${
-                      isChecked
-                        ? 'bg-blue-50/80 border-pertamina-blue shadow-xs'
-                        : 'bg-white border-slate-200 hover:bg-slate-50'
-                    }`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px 16px',
+                      borderRadius: '12px',
+                      border: `2px solid ${isChecked ? c.text : '#e2e8f0'}`,
+                      background: isChecked ? c.bg : 'white',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      boxShadow: isChecked ? `0 0 0 3px ${c.glow}` : '0 1px 3px rgba(0,0,0,0.04)',
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isChecked) {
+                        e.currentTarget.style.borderColor = c.border;
+                        e.currentTarget.style.background = c.bg;
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isChecked) {
+                        e.currentTarget.style.borderColor = '#e2e8f0';
+                        e.currentTarget.style.background = 'white';
+                      }
+                    }}
                   >
+                    <div style={{
+                      width: '18px', height: '18px', borderRadius: '50%',
+                      border: `2px solid ${isChecked ? c.text : '#cbd5e1'}`,
+                      background: isChecked ? c.text : 'white',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      flexShrink: 0,
+                      transition: 'all 0.2s',
+                    }}>
+                      {isChecked && (
+                        <div style={{
+                          width: '7px', height: '7px', borderRadius: '50%',
+                          background: 'white',
+                        }} />
+                      )}
+                    </div>
                     <input
                       type="radio"
                       name="roleBagian"
                       value={opt}
                       checked={isChecked}
                       onChange={() => setTargetBagian(opt)}
-                      className="mt-1 accent-pertamina-blue"
+                      style={{ display: 'none' }}
                     />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-slate-900">{opt}</span>
-                        <span className={`w-2 h-2 rounded-full ${meta?.dotColor || 'bg-slate-400'}`} />
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        {meta?.description}
-                      </p>
-                    </div>
+                    <span style={{
+                      fontSize: '13px', fontWeight: 700,
+                      color: isChecked ? c.text : '#374151',
+                      transition: 'color 0.2s',
+                    }}>
+                      {opt}
+                    </span>
+                    {isChecked && (
+                      <Shield style={{ width: '13px', height: '13px', color: c.text, marginLeft: 'auto' }} />
+                    )}
                   </label>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-200">
+          {/* Footer buttons */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px',
+              paddingTop: '16px',
+              borderTop: '1px solid #f1f5f9',
+            }}
+          >
             <button
               type="button"
               disabled={updating}
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100"
+              style={{
+                padding: '10px 20px',
+                borderRadius: '10px',
+                border: '1.5px solid #e2e8f0',
+                background: 'white',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#475569',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                fontFamily: 'inherit',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={updating}
-              className="px-5 py-2.5 rounded-xl bg-pertamina-blue hover:bg-pertamina-blue-dark text-xs font-black text-white shadow-md shadow-pertamina-blue/30 transition-all flex items-center gap-1.5"
+              style={{
+                padding: '10px 24px',
+                borderRadius: '10px',
+                background: updating
+                  ? '#94a3b8'
+                  : 'linear-gradient(135deg, #002C6C, #1a4a9e)',
+                color: 'white',
+                fontSize: '12px',
+                fontWeight: 800,
+                border: 'none',
+                cursor: updating ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '7px',
+                boxShadow: updating ? 'none' : '0 4px 14px rgba(0,44,108,0.35)',
+                transition: 'all 0.2s',
+                fontFamily: 'inherit',
+              }}
             >
+              <UserCheck style={{ width: '14px', height: '14px' }} />
               {updating ? 'Menyimpan...' : 'Simpan Penugasan Role'}
             </button>
           </div>

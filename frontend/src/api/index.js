@@ -47,6 +47,35 @@ export const api = {
     return handleResponse(res);
   },
 
+  getAssignableTechnicians: async (assignedByUserId, specialty = null) => {
+    const url = new URL(`${API_BASE_URL}/Users/technicians`);
+    url.searchParams.set('assignedByUserId', assignedByUserId);
+    if (specialty) url.searchParams.set('specialty', specialty);
+    const res = await apiFetch(url.toString());
+    return handleResponse(res);
+  },
+
+  getTechnicianSpecialties: async () => {
+    const res = await apiFetch(`${API_BASE_URL}/TechnicianSpecialties`);
+    return handleResponse(res);
+  },
+
+  createTechnicianSpecialty: async (name) => {
+    const res = await apiFetch(`${API_BASE_URL}/TechnicianSpecialties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    return handleResponse(res);
+  },
+
+  deleteTechnicianSpecialty: async (name) => {
+    const url = new URL(`${API_BASE_URL}/TechnicianSpecialties`);
+    url.searchParams.set('name', name);
+    const res = await apiFetch(url.toString(), { method: 'DELETE' });
+    return handleResponse(res);
+  },
+
   createUser: async (user) => {
     const res = await apiFetch(`${API_BASE_URL}/Users`, {
       method: 'POST',
@@ -90,8 +119,10 @@ export const api = {
     return handleResponse(res);
   },
 
-  getFormById: async (id) => {
-    const res = await apiFetch(`${API_BASE_URL}/ChecklistForms/${id}`);
+  getFormById: async (id, userId = null) => {
+    const url = new URL(`${API_BASE_URL}/ChecklistForms/${id}`);
+    if (userId) url.searchParams.append('userId', userId);
+    const res = await apiFetch(url.toString());
     return handleResponse(res);
   },
 
@@ -236,13 +267,22 @@ export const api = {
   },
 
   // Schedules & Reminders
-  getSchedules: async ({ bulan, tahun, bagianTeknisi, userId, remindersOnly } = {}) => {
+  getSchedules: async ({ bulan, tahun, bagianTeknisi, userId, remindersOnly, tipeJadwal, todayOnly } = {}) => {
     const url = new URL(`${API_BASE_URL}/ChecklistSchedules`);
     if (bulan) url.searchParams.append('bulan', bulan);
     if (tahun) url.searchParams.append('tahun', tahun);
     if (bagianTeknisi) url.searchParams.append('bagianTeknisi', bagianTeknisi);
     if (userId) url.searchParams.append('userId', userId);
     if (remindersOnly) url.searchParams.append('remindersOnly', 'true');
+    if (tipeJadwal) url.searchParams.append('tipeJadwal', tipeJadwal);
+    if (todayOnly) url.searchParams.append('todayOnly', 'true');
+    const res = await apiFetch(url.toString());
+    return handleResponse(res);
+  },
+
+  getTodaySchedules: async (userId = null) => {
+    const url = new URL(`${API_BASE_URL}/ChecklistSchedules/today`);
+    if (userId) url.searchParams.append('userId', userId);
     const res = await apiFetch(url.toString());
     return handleResponse(res);
   },

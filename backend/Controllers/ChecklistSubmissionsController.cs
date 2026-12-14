@@ -17,6 +17,15 @@ public class ChecklistSubmissionsController : ControllerBase
         _context = context;
     }
 
+    private static bool CanAccessForm(User? technician, ChecklistForm? form)
+    {
+        return technician != null &&
+            form != null &&
+            (technician.Role != "Teknisi" ||
+             string.IsNullOrWhiteSpace(form.BagianTeknisi) ||
+             string.Equals(technician.BagianTeknisi, form.BagianTeknisi, StringComparison.OrdinalIgnoreCase));
+    }
+
     // GET: api/ChecklistSubmissions
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ChecklistSubmission>>> GetSubmissions([FromQuery] string? status)
@@ -161,19 +170,9 @@ public class ChecklistSubmissionsController : ControllerBase
             return BadRequest(new { message = "User pembuat submission harus ber-role Teknisi" });
         }
 
-        if (teknisi.Role == "Teknisi" && !string.IsNullOrWhiteSpace(teknisi.AllowedFormIds))
+        if (!CanAccessForm(teknisi, form))
         {
-            var allowedIds = teknisi.AllowedFormIds
-                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => int.TryParse(s.Trim(), out var parsedId) ? parsedId : (int?)null)
-                .Where(id => id.HasValue)
-                .Select(id => id!.Value)
-                .ToList();
-
-            if (!allowedIds.Contains(dto.FormId))
-            {
-                return BadRequest(new { message = "Anda tidak memiliki izin akses untuk mengisi form checklist ini" });
-            }
+            return BadRequest(new { message = "Form checklist ini tidak sesuai dengan spesialisasi Teknisi Anda" });
         }
 
         string initialStatus = dto.SubmitImmediately ? "WaitingApproval" : "Draft";
@@ -223,11 +222,18 @@ public class ChecklistSubmissionsController : ControllerBase
     {
         var submission = await _context.ChecklistSubmissions
             .Include(s => s.Responses)
+            .Include(s => s.Form)
+            .Include(s => s.Teknisi)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (submission == null)
         {
             return NotFound(new { message = "Checklist submission tidak ditemukan" });
+        }
+
+        if (!CanAccessForm(submission.Teknisi, submission.Form))
+        {
+            return BadRequest(new { message = "Form checklist ini tidak sesuai dengan spesialisasi Teknisi Anda" });
         }
 
         if (submission.Status != "Draft" && submission.Status != "Revision")
@@ -264,10 +270,18 @@ public class ChecklistSubmissionsController : ControllerBase
     [HttpPost("{id:int}/submit")]
     public async Task<IActionResult> SubmitSubmission(int id)
     {
-        var submission = await _context.ChecklistSubmissions.FindAsync(id);
+        var submission = await _context.ChecklistSubmissions
+            .Include(s => s.Form)
+            .Include(s => s.Teknisi)
+            .FirstOrDefaultAsync(s => s.Id == id);
         if (submission == null)
         {
             return NotFound(new { message = "Submission tidak ditemukan" });
+        }
+
+        if (!CanAccessForm(submission.Teknisi, submission.Form))
+        {
+            return BadRequest(new { message = "Form checklist ini tidak sesuai dengan spesialisasi Teknisi Anda" });
         }
 
         if (submission.Status != "Draft" && submission.Status != "Revision")

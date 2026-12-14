@@ -8,6 +8,8 @@ public class ChecklistForm
 
     public string? Deskripsi { get; set; }
 
+    public string? BagianTeknisi { get; set; }
+
     public int CreatedBy { get; set; }
 
     public bool IsActive { get; set; } = true;

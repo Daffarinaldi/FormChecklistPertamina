@@ -3,10 +3,12 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
+import { useConfirm } from '../../context/ConfirmDialogContext';
 import { Edit3, Send, AlertTriangle, Eye, Wrench, UserCheck, Calendar, Search, CheckCircle2, XCircle } from 'lucide-react';
 
 export default function MySubmissionsPage({ onEditSubmission }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedSubmission, setSelectedSubmission] = useState(null);
@@ -32,7 +34,13 @@ export default function MySubmissionsPage({ onEditSubmission }) {
   };
 
   const handleQuickSubmit = async (subId) => {
-    if (!confirm('Apakah Anda yakin ingin mengirim checklist ini ke Pekerja untuk ditinjau?')) return;
+    const confirmed = await confirm({
+      title: 'Kirim checklist untuk ditinjau?',
+      message: 'Checklist akan dikirim kepada Pekerja untuk ditinjau. Setelah dikirim, checklist tidak dapat diedit sampai diminta revisi.',
+      confirmLabel: 'Ya, kirim',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     try {
       await api.submitSubmission(subId);
       loadSubmissions();

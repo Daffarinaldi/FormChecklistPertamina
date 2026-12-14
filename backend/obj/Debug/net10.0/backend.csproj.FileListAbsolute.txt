@@ -1,7 +1,6 @@
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\appsettings.Development.json
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\appsettings.json
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.staticwebassets.endpoints.json
-D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.exe
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.deps.json
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.runtimeconfig.json
 D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.dll
@@ -312,3 +311,18 @@ D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-arm64\native\msal
 D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-x64\native\msalruntime.dll
 D:\FormchecklistPertamina\backend\tmp-build-check\runtimes\win-x86\native\msalruntime_x86.dll
 D:\FormchecklistPertamina\backend\obj\Debug\net10.0\backend.sourcelink.json
+D:\FormchecklistPertamina\backend\bin\Debug\net10.0\backend.exe
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\appsettings.Development.json
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\appsettings.json
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\backend.staticwebassets.endpoints.json
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\backend.deps.json
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\backend.runtimeconfig.json
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\backend.dll
+C:\Users\NITRO 5\.copilot\session-state\aee1744c-6a00-4e52-9dfc-101f3b445fa3\files\backend-build-check\backend.pdb
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\appsettings.Development.json
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\appsettings.json
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\backend.staticwebassets.endpoints.json
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\backend.deps.json
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\backend.runtimeconfig.json
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\backend.dll
+C:\Users\NITRO 5\AppData\Local\Temp\FormChecklistPertamina-backend-build-check\backend.pdb

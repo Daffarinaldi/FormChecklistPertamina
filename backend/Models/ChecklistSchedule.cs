@@ -16,6 +16,12 @@ public class ChecklistSchedule
 
     public int? TargetTeknisiId { get; set; } // Optional specific technician
 
+    public string TipeJadwal { get; set; } = "Bulanan"; // Bulanan, MingguanRutin, Harian
+
+    public int? HariRutin { get; set; } // 0 = Minggu, 1 = Senin, 2 = Selasa, 3 = Rabu, 4 = Kamis, 5 = Jumat, 6 = Sabtu
+
+    public DateTime? TanggalKhusus { get; set; } // Tanggal spesifik jadwal jika tipe harian / spesifik
+
     public string? Catatan { get; set; }
 
     public int? CreatedBy { get; set; }
@@ -30,4 +36,7 @@ public class ChecklistSchedule
     public User? TargetTeknisi { get; set; }
 
     public User? Creator { get; set; }
+
+    public ICollection<ChecklistScheduleTechnician> AssignedTechnicians { get; set; }
+        = new List<ChecklistScheduleTechnician>();
 }

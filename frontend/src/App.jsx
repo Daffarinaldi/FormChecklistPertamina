@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ConfirmProvider } from './components/ConfirmDialog';
+import { useConfirm } from './context/ConfirmDialogContext';
 import LoginPage from './pages/auth/LoginPage';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -28,6 +30,7 @@ import MonthlySchedulePage from './pages/schedule/MonthlySchedulePage';
 
 function MainApp() {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('');
 
   // Dynamic parameters for views
@@ -57,7 +60,15 @@ function MainApp() {
     setActiveTab('tech-fill-form');
   };
 
-  const handleEditSubmission = (submissionId) => {
+  const handleEditSubmission = async (submissionId) => {
+    const confirmed = await confirm({
+      title: 'Edit checklist?',
+      message: 'Apakah Anda yakin ingin melanjutkan mengedit checklist ini?',
+      confirmLabel: 'Ya, edit checklist',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setFillFormId(null);
     setFillSubmissionId(submissionId);
     setActiveTab('tech-fill-form');
@@ -146,8 +157,10 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <ConfirmProvider>
+      <AuthProvider>
+        <MainApp />
+      </AuthProvider>
+    </ConfirmProvider>
   );
 }

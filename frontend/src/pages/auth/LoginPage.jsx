@@ -58,10 +58,10 @@ export default function LoginPage() {
                 />
                 <div>
                   <p className="text-[10px] font-bold text-red-600">
-                    PT KILANG PERTAMINA
+                    PT PERTAMINA
                   </p>
                   <p className="text-[10px] font-bold text-blue-700">
-                    INTERNASIONAL
+                    PATRA NIAGA
                   </p>
                 </div>
               </div>
@@ -112,7 +112,7 @@ export default function LoginPage() {
 
                 <div>
                   <p className="text-[10px] font-black text-red-600 uppercase">
-                    Kilang Pertamina Internasional
+                    Pertamina Patra Niaga
                   </p>
                   <p className="text-xs text-slate-500">
                     RU VI Balongan - Form Checklist

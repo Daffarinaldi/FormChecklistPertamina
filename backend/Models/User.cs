@@ -14,8 +14,6 @@ public class User
 
     public string? BagianTeknisi { get; set; }
 
-    public string? AllowedFormIds { get; set; }
-
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;

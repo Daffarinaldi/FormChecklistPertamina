@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/Modal';
+import { useConfirm } from '../../context/ConfirmDialogContext';
 import { Plus, Edit, List, Trash2, Save, Upload, Download } from 'lucide-react';
 import { formatFormCode } from '../../utils/formCode';
 
 export default function FormManagementPage() {
+  const confirm = useConfirm();
   const { user } = useAuth();
   const [forms, setForms] = useState([]);
+  const [specialties, setSpecialties] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Form Modal state (Create / Edit Form)
@@ -15,10 +18,12 @@ export default function FormManagementPage() {
   const [editingForm, setEditingForm] = useState(null);
   const [formName, setFormName] = useState('');
   const [formDesc, setFormDesc] = useState('');
+  const [formBagianTeknisi, setFormBagianTeknisi] = useState('');
 
   // Import Modal state
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
+  const [importBagianTeknisi, setImportBagianTeknisi] = useState('');
 
   // Items Modal state (Manage questions)
   const [isItemsModalOpen, setIsItemsModalOpen] = useState(false);
@@ -43,10 +48,15 @@ export default function FormManagementPage() {
   const loadForms = async () => {
     setLoading(true);
     try {
-      const data = await api.getForms(false);
+      const [data, specialtyData] = await Promise.all([
+        api.getForms(false),
+        api.getTechnicianSpecialties(),
+      ]);
       setForms(data);
+      setSpecialties(specialtyData);
     } catch (err) {
-      alert('Gagal memuat daftar form checklist');
+      console.error('Gagal memuat daftar form checklist:', err);
+      alert(err.message || 'Gagal memuat daftar form checklist');
     } finally {
       setLoading(false);
     }
@@ -56,13 +66,23 @@ export default function FormManagementPage() {
     setEditingForm(null);
     setFormName('');
     setFormDesc('');
+    setFormBagianTeknisi('');
     setIsFormModalOpen(true);
   };
 
-  const handleOpenEditModal = (form) => {
+  const handleOpenEditModal = async (form) => {
+    const confirmed = await confirm({
+      title: 'Edit form checklist?',
+      message: `Apakah Anda yakin ingin mengedit form checklist "${form.namaForm}"?`,
+      confirmLabel: 'Ya, edit form',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setEditingForm(form);
     setFormName(form.namaForm);
     setFormDesc(form.deskripsi || '');
+    setFormBagianTeknisi(form.bagianTeknisi || '');
     setIsFormModalOpen(true);
   };
 
@@ -76,6 +96,7 @@ export default function FormManagementPage() {
           id: editingForm.id,
           namaForm: formName,
           deskripsi: formDesc,
+          bagianTeknisi: formBagianTeknisi || null,
           isActive: editingForm.isActive,
           createdBy: editingForm.createdBy,
         });
@@ -83,6 +104,7 @@ export default function FormManagementPage() {
         await api.createForm({
           namaForm: formName,
           deskripsi: formDesc,
+          bagianTeknisi: formBagianTeknisi || null,
           createdBy: user?.id || 1,
           isActive: true,
         });
@@ -95,7 +117,13 @@ export default function FormManagementPage() {
   };
 
   const handleDeleteForm = async (form) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus form "${form.namaForm}"?`)) return;
+    const confirmed = await confirm({
+      title: 'Hapus form checklist?',
+      message: `Apakah Anda yakin ingin menghapus form checklist "${form.namaForm}"?`,
+      confirmLabel: 'Ya, hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       await api.deleteForm(form.id);
@@ -162,8 +190,31 @@ export default function FormManagementPage() {
     }
   };
 
+  const handleOpenEditItem = async (item) => {
+    const confirmed = await confirm({
+      title: 'Edit pertanyaan checklist?',
+      message: `Apakah Anda yakin ingin mengedit pertanyaan "${item.pertanyaan}"?`,
+      confirmLabel: 'Ya, edit pertanyaan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
+    setEditingItemId(item.id);
+    setEditingQuestion(item.pertanyaan);
+    setEditingItemType(item.tipeItem || 'Option');
+    setEditingItemOptions(item.pilihan || '');
+  };
+
   const handleDeleteItem = async (itemId) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus pertanyaan ini?')) return;
+    const item = items.find((currentItem) => currentItem.id === itemId);
+    const itemLabel = item?.pertanyaan ? ` "${item.pertanyaan}"` : '';
+    const confirmed = await confirm({
+      title: 'Hapus pertanyaan checklist?',
+      message: `Apakah Anda yakin ingin menghapus pertanyaan${itemLabel}?`,
+      confirmLabel: 'Ya, hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await api.deleteItem(itemId);
       loadItems(selectedForm.id);
@@ -202,6 +253,7 @@ export default function FormManagementPage() {
           const generatedJson = {
             namaForm: file.name.replace(/\.[^/.]+$/, ''),
             deskripsi: `Form di-import dari berkas ${file.name}`,
+            bagianTeknisi: null,
             createdBy: user?.id || 1,
             items: importedItems,
           };
@@ -218,6 +270,7 @@ export default function FormManagementPage() {
     try {
       const parsed = JSON.parse(importJsonText);
       parsed.createdBy = user?.id || 1;
+      if (importBagianTeknisi) parsed.bagianTeknisi = importBagianTeknisi;
       await api.importForm(parsed);
       alert('Berhasil meng-import Form Checklist beserta pertanyaan!');
       setIsImportModalOpen(false);
@@ -232,6 +285,7 @@ export default function FormManagementPage() {
     const sample = {
       namaForm: 'Checklist Inspeksi Generator Power House',
       deskripsi: 'Inspeksi fisik dan teknis Genset Cadangan RU VI',
+      bagianTeknisi: 'Mekanikal',
       items: [
         {
           pertanyaan: 'Apakah indikator panel genset dalam batas normal?',
@@ -342,6 +396,9 @@ export default function FormManagementPage() {
                 <h3 className="min-h-[3rem] font-black text-slate-900 text-base leading-snug group-hover:text-pertamina-blue transition-colors">
                   {form.namaForm}
                 </h3>
+                <span className="inline-flex w-fit mt-2 px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">
+                  {form.bagianTeknisi || 'Umum - semua spesialisasi'}
+                </span>
                 <p className="min-h-[2.5rem] text-xs text-slate-500 line-clamp-2 my-2.5 leading-relaxed">
                   {form.deskripsi || 'Formulir pemeriksaan berkala peralatan kilang RU VI Balongan.'}
                 </p>
@@ -411,6 +468,22 @@ export default function FormManagementPage() {
               className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3.5 text-xs text-slate-900 font-medium focus:outline-none focus:border-pertamina-red"
             />
           </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Spesialisasi Teknisi</label>
+            <select
+              value={formBagianTeknisi}
+              onChange={(e) => setFormBagianTeknisi(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:border-pertamina-red"
+            >
+              <option value="">Umum - tersedia untuk semua spesialisasi</option>
+              {specialties.map((bagian) => (
+                <option key={bagian} value={bagian}>{bagian}</option>
+              ))}
+            </select>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Teknisi hanya melihat form umum dan form yang sesuai dengan spesialisasinya.
+            </p>
+          </div>
           <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-200">
             <button
               type="button"
@@ -459,6 +532,20 @@ export default function FormManagementPage() {
               onChange={handleFileUpload}
               className="w-full text-xs text-slate-500 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-pertamina-red file:transition-colors cursor-pointer"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Spesialisasi Form (opsional)</label>
+            <select
+              value={importBagianTeknisi}
+              onChange={(e) => setImportBagianTeknisi(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:border-pertamina-red"
+            >
+              <option value="">Gunakan nilai JSON atau jadikan form umum</option>
+              {specialties.map((bagian) => (
+                <option key={bagian} value={bagian}>{bagian}</option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -640,12 +727,7 @@ export default function FormManagementPage() {
                     <div className="flex items-center gap-1">
                       {editingItemId !== item.id && (
                         <button
-                          onClick={() => {
-                            setEditingItemId(item.id);
-                            setEditingQuestion(item.pertanyaan);
-                            setEditingItemType(item.tipeItem || 'Option');
-                            setEditingItemOptions(item.pilihan || '');
-                          }}
+                          onClick={() => handleOpenEditItem(item)}
                           className="p-1.5 text-slate-400 hover:text-pertamina-blue hover:bg-blue-50 rounded-lg transition-colors"
                           title="Edit"
                         >

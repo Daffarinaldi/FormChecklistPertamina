@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmDialogContext';
 import StatusBadge from '../../components/StatusBadge';
 import {
   ArrowLeft,
@@ -21,6 +22,7 @@ import { printChecklistDocument } from '../../utils/printChecklist';
 
 export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -45,7 +47,13 @@ export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }
 
   const handleApprove = async () => {
     if (!submission) return;
-    if (!confirm('Apakah Anda yakin ingin MENYETUJUI & MENGESAHKAN checklist ini?')) return;
+    const confirmed = await confirm({
+      title: 'Setujui checklist?',
+      message: 'Apakah Anda yakin ingin menyetujui dan mengesahkan checklist ini?',
+      confirmLabel: 'Ya, setujui',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
 
     setSubmitting(true);
     try {
@@ -69,7 +77,13 @@ export default function ReviewSubmissionPage({ submissionId, onBack, onSuccess }
       return alert('Catatan Pekerja WAJIB diisi untuk memberikan instruksi revisi kepada Teknisi!');
     }
 
-    if (!confirm('Apakah Anda yakin ingin MENGEMBALIKAN checklist ini untuk REVISI Teknisi?')) return;
+    const confirmed = await confirm({
+      title: 'Kirim checklist untuk revisi?',
+      message: 'Apakah Anda yakin ingin mengembalikan checklist ini kepada Teknisi untuk diperbaiki?',
+      confirmLabel: 'Ya, minta revisi',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
 
     setSubmitting(true);
     try {

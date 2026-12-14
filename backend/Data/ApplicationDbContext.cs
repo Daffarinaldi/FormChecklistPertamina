@@ -23,9 +23,22 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ChecklistSchedule> ChecklistSchedules => Set<ChecklistSchedule>();
 
+    public DbSet<TechnicianSpecialty> TechnicianSpecialties => Set<TechnicianSpecialty>();
+
+    public DbSet<ChecklistScheduleTechnician> ChecklistScheduleTechnicians => Set<ChecklistScheduleTechnician>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<TechnicianSpecialty>()
+            .Property(s => s.Name)
+            .HasMaxLength(100)
+            .IsRequired();
+
+        modelBuilder.Entity<TechnicianSpecialty>()
+            .HasIndex(s => s.Name)
+            .IsUnique();
 
         // Explicit relationship configuration for ChecklistForm -> User (CreatedBy)
         modelBuilder.Entity<ChecklistForm>()
@@ -90,6 +103,21 @@ public class ApplicationDbContext : DbContext
             .HasOne(cs => cs.Creator)
             .WithMany()
             .HasForeignKey(cs => cs.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChecklistScheduleTechnician>()
+            .HasKey(st => new { st.ChecklistScheduleId, st.TechnicianId });
+
+        modelBuilder.Entity<ChecklistScheduleTechnician>()
+            .HasOne(st => st.Schedule)
+            .WithMany(s => s.AssignedTechnicians)
+            .HasForeignKey(st => st.ChecklistScheduleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChecklistScheduleTechnician>()
+            .HasOne(st => st.Technician)
+            .WithMany()
+            .HasForeignKey(st => st.TechnicianId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

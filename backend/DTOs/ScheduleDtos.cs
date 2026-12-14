@@ -8,6 +8,10 @@ public class ScheduleCreateDto
     public DateTime Deadline { get; set; }
     public string? BagianTeknisi { get; set; }
     public int? TargetTeknisiId { get; set; }
+    public List<int> TargetTeknisiIds { get; set; } = new();
+    public string TipeJadwal { get; set; } = "Bulanan"; // Bulanan, MingguanRutin, Harian
+    public int? HariRutin { get; set; } // 0 = Minggu, 1 = Senin, ..., 3 = Rabu, ..., 6 = Sabtu
+    public DateTime? TanggalKhusus { get; set; }
     public string? Catatan { get; set; }
     public int? CreatedBy { get; set; }
 }
@@ -17,6 +21,11 @@ public class ScheduleUpdateDto
     public DateTime Deadline { get; set; }
     public string? BagianTeknisi { get; set; }
     public int? TargetTeknisiId { get; set; }
+    public List<int> TargetTeknisiIds { get; set; } = new();
+    public int? UpdatedByUserId { get; set; }
+    public string TipeJadwal { get; set; } = "Bulanan";
+    public int? HariRutin { get; set; }
+    public DateTime? TanggalKhusus { get; set; }
     public string? Catatan { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -34,6 +43,12 @@ public class ScheduleResponseDto
     public string? BagianTeknisi { get; set; }
     public int? TargetTeknisiId { get; set; }
     public string? TargetTeknisiNama { get; set; }
+    public List<int> TargetTeknisiIds { get; set; } = new();
+    public List<string> TargetTeknisiNamaList { get; set; } = new();
+    public string TipeJadwal { get; set; } = "Bulanan";
+    public int? HariRutin { get; set; }
+    public string? HariRutinLabel { get; set; }
+    public DateTime? TanggalKhusus { get; set; }
     public string? Catatan { get; set; }
     public int? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -43,6 +58,7 @@ public class ScheduleResponseDto
     public int DaysRemaining { get; set; }
     public bool IsDueSoon { get; set; } // <= 7 days remaining
     public bool IsOverdue { get; set; } // < 0 days remaining
+    public bool IsHariIni { get; set; } // Apakah hari ini jadwal harus diisi
     public string StatusPenyelesaian { get; set; } = "BelumDikerjakan"; // BelumDikerjakan, Draft, MenungguVerifikasi, Revisi, Selesai
     public int? LatestSubmissionId { get; set; }
     public string? SubmittedTeknisiNama { get; set; }
